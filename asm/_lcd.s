@@ -9,6 +9,8 @@ READ_LCD_NOW:
     beq ADDR, $at, _READ_LCD_NOW_EVENT
     li $at, REG_LCDC_STATUS
     bne ADDR, $at, _GB_DO_READ_REGISTERS_DIRECT
+    sltu $at, CycleTo, CYCLES_RUN # STAT shows a new phase a cycle later than LY the new line
+    beqz $at, _GB_DO_READ_REGISTERS_DIRECT
     nop
 _READ_LCD_NOW_EVENT:
     lw TMP2, CPU_STATE_NEXT_STOPPING_POINT(CPUState)

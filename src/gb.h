@@ -40,6 +40,7 @@ void cpu_reset(cpu_t *cpu);
 void cpu_event(cpu_t *cpu, uint32_t cycle, int type);
 void cpu_wrap(cpu_t *cpu);
 void map_vram(mem_t *m);
+extern uint32_t gStatReads;         // Not zero once the game read STAT
 void map_flat(mem_t *m, int page, uint8_t *at);
 int gb_start(cpu_t *cpu, mem_t *m, const uint8_t *rom, size_t size);
 void gb_pad(mem_t *m, uint8_t pressed);

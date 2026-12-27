@@ -9,5 +9,6 @@ typedef struct { uint8_t *pixels; line_t *lines; uint32_t number; bool blank; } 
 
 void picture_init(void);
 picture_t picture_last(void);
+void picture_sprites(mem_t *m);                     // Counts what sprites add to phase 3
 uint32_t picture_time(mem_t *m);                   // Ticks the RSP takes for the lines of the last frame, for tests
 extern uint32_t gPictureWait, gPictureBatches;     // Ticks the CPU waited for the RSP, lists sent

@@ -63,8 +63,10 @@ void picture_send(mem_t *m) {
     if (end == GB_HEIGHT) { frame->blank = gLinesState.switched_on; gLinesState.switched_on = 0; number++; gLinesState.sent = gLinesState.recorded = 0; }
 }
 
-// Dots that the sprites add to each line: 6 each, and up to 5 more for the first one over a background tile.
+// Dots that the sprites add to each line, for games that look at STAT: 6 each, and up to 5 more for the first one over a background tile.
 void picture_sprites(mem_t *m) {
+    gLinesState.sprites_changed = 0;
+    if (!gStatReads && !(REG(m, 0xFF41) & 0x08)) return;       // Nobody would notice
     static uint32_t tiles[GB_HEIGHT + 16]; static uint8_t dots[GB_HEIGHT + 16], count[GB_HEIGHT + 16];
     memset(tiles, 0, sizeof tiles); memset(dots, 0, sizeof dots); memset(count, 0, sizeof count);
     int height = REG(m, 0xFF40) & 4 ? 16 : 8, scroll = REG(m, 0xFF43);
@@ -81,7 +83,6 @@ void picture_sprites(mem_t *m) {
         }
     }
     memcpy(gSpriteDots, dots + 16, GB_HEIGHT);
-    gLinesState.sprites_changed = 0;
 }
 
 // Video RAM is about to change: everything recorded is drawn first, then writes go straight to memory.

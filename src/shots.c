@@ -50,6 +50,9 @@ int main(void) {
         }
     }
     debugf("BENCH picture us %lu worst %lu waiting %lu lists %lu\n", (uint32_t)(TICKS_TO_US(all) / n), (uint32_t)TICKS_TO_US(worst), (uint32_t)TICKS_TO_US(busy) / n, gPictureBatches / LAST);
+    uint32_t t = TICKS_READ();
+    for (int i = 0; i < 100; i++) picture_sprites(&mem);
+    debugf("BENCH counting sprites us %lu, STAT read %d\n", (uint32_t)TICKS_TO_US(TICKS_READ() - t) / 100, gStatReads != 0);
     debugf("BENCH rsp us %lu\n", (uint32_t)TICKS_TO_US(picture_time(&mem)));
     while (1) {}
 }

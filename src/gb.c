@@ -6,6 +6,7 @@
 extern char GB_DO_READ_NOP[], GB_DO_WRITE_NOP[], GB_DO_READ_FF[], GB_DO_WRITE_FF[], GB_WRITE_ROM_BANK[], mbc3ReadTimer[], mbc3WriteTimer[];
 extern char GB_DO_READ_MBC2[], GB_DO_WRITE_MBC2[];
 uint32_t gInstructions;
+uint32_t gStatReads;
 #if COUNT > 1
 uint32_t gProfile[0x10001];
 #endif
