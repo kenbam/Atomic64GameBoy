@@ -266,6 +266,7 @@ GB_DO_READ_REGISTERS:
     li $at, REG_LCDC_STATUS # local: the length of phase 3 matters to this game
     bne $at, ADDR, _GB_DO_READ_LCD
     lui $at, %hi(gStatReads)
+    j READ_LCD_NOW
     sw ADDR, %lo(gStatReads)($at)
 _GB_DO_READ_LCD:
     # local: the read is in the instruction's last cycle, a new line or phase may have begun since its first

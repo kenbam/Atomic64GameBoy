@@ -457,7 +457,8 @@ _GB_WRITE_REG_LCDC_ON:
     # correctly
     write_register_direct $zero, REG_LY # set LY to 0
 
-    sll TMP2, CYCLES_RUN, 8
+    addi TMP2, CYCLES_RUN, -1 # local: the first line is a cycle shorter
+    sll TMP2, TMP2, 8
     jal QUEUE_STOPPING_POINT
     addi TMP2, TMP2, CPU_STOPPING_POINT_TYPE_SCREEN_2
       
