@@ -335,7 +335,8 @@ _MODE_1_SKIP_V_BLANK:
     li TMP2, REG_LCDC_STATUS_MODE_1_CYCLES
     li $v1, CPU_STOPPING_POINT_TYPE_SCREEN_1
     # check if this is the final v blank scanline
-    slti $at, TMP3, GB_SCREEN_LINES - 1
+    # local: was - 1, which gave a frame 155 lines and let LY reach 154
+    slti $at, TMP3, GB_SCREEN_LINES - 2
     bnez $at, _ENTER_MODE_1_NEXT_MODE 
     addi TMP3, TMP3, 1 #increment ly
     # cycle to setting up the last scanline
