@@ -1,6 +1,8 @@
-// Cost of the CPU in a Color game: every frame's time and speed, in classes. No picture, no sound.
-#include <libdragon.h>
+// Cost of the CPU in a game, mostly for Color games in double speed: every frame's time, in classes. No picture, no sound.
+// The game lies at cartridge offset 0x200000. LAB=1 is for the console.
+#include "console.h"
 #include "gb.h"
+#include <malloc.h>
 #include <string.h>
 #if COUNT > 1
 extern uint32_t gProfile[0x10001];
@@ -11,10 +13,11 @@ static uint8_t pad(int f) {
     return 0x10 | (f % 50 < 20 ? 0x01 : 0);
 }
 int main(void) {
-    debug_init_isviewer(); debug_init_usblog(); dfs_init(DFS_DEFAULT_LOCATION);
-    int size = 0; uint8_t *rom = asset_load("rom:/game.gb", &size);
+    uint32_t *r = console_begin();
+    int size = 0x8000 << (io_read(0x10200148) >> 24 & 15); uint8_t *rom = memalign(16, size);
+    data_cache_hit_writeback_invalidate(rom, size); dma_read(rom, 0x10200000, size);
     static cpu_t cpu; static mem_t mem; static uint32_t classes[2][24];
-    if (!gb_start(&cpu, &mem, rom, size)) { debugf("BENCH not supported\n"); while (1) {} }
+    if (!gb_start(&cpu, &mem, rom, size)) { debugf("BENCH not supported\n"); console_end(0); }
     uint64_t all[2] = {}, ran[2] = {}; uint32_t worst[2] = {}, frames[2] = {}; int left = 0, worst_at = 0;
     for (int f = 0; f < 4800; f++) {
 #if COUNT > 1
@@ -43,6 +46,10 @@ int main(void) {
         debugf("BENCH %s frames %lu us %lu worst %lu at %d instructions %lu ms:", i ? "double" : "single", frames[i], (uint32_t)(all[i] / frames[i]), worst[i], worst_at, (uint32_t)(ran[i] / frames[i]));
         for (int j = 0; j < 24; j++) debugf(" %lu", classes[i][j]);
         debugf("\n");
+        r[i * 4] = frames[i]; r[i * 4 + 1] = all[i] / frames[i]; r[i * 4 + 2] = worst[i];
+        for (int j = 0; j < 24; j++) r[16 + i * 24 + j] = classes[i][j];
     }
-    while (1) {}
+    r[8] = worst_at; for (int i = 0; i < 0x8000; i++) r[9] = r[9] * 31 + mem.wram[i];
+    debugf("RAM %08lx\n", r[9]);
+    console_end(4800);
 }
