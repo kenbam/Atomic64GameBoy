@@ -282,6 +282,7 @@ _GB_CALC_UNSCALED_CLOCKS_NORMAL_SPEED:
 .include "asm/_registers.s"
 .include "asm/_mbc7.s"
 .include "asm/_mbc.s"
+.include "asm/_lcd.s"
 .if PICTURE
 .include "asm/_picture.s"
 .endif

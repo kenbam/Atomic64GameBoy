@@ -263,6 +263,9 @@ GB_DO_READ_REGISTERS:
     li $at, REG_LCDC
     slt $at, ADDR, $at
     bnez $at, _GB_DO_READ_SOUND
+    # local: the read is in the instruction's last cycle, a new line or phase may have begun since its first
+    sltu $at, CycleTo, CYCLES_RUN
+    bnez $at, READ_LCD_NOW
     nop
 
 _GB_DO_READ_REGISTERS_DIRECT:
