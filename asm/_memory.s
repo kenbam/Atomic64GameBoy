@@ -231,6 +231,7 @@ _GB_DO_READ_RAM:
     lw $at, 0($at) # load start of memory bank
     andi $v0, ADDR, 0xFFF # keep offset in ADDR
     add $at, $v0, $at # use address relative to memory bank
+    sll $at, $at, 2 # local: was missing, reads from F000 to FDFF crashed
     jr $ra
     lbu $v0, 0($at) # load the byte
 
