@@ -1,6 +1,6 @@
 # The Game Boy emulator on one page
 
-The CPU needs 1.5 to 5.5 ms of a 16.7 ms frame in five games. Picture and sound fit easily for the Game Boy. Color games in double speed are the open risk. Numbers marked *estimate* are not measured.
+The CPU needs 1.5 to 5.5 ms of a 16.7 ms frame in five games. Picture and sound fit easily for the Game Boy. Color games in double speed are the open risk. The five games were measured in gopher64-t. Our own test program took 3.88 ms on a console and 4.39 ms there, so the console should be a little faster. Numbers marked *estimate* are not measured.
 
 ## Time per frame
 
