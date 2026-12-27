@@ -1,15 +1,17 @@
 # The Game Boy emulator on one page
 
-The CPU needs 1.5 to 5.5 ms of a 16.7 ms frame in five games. The RSP draws the picture beside it. Color games in double speed fit too: the heaviest of ten needs 8.6 ms for the CPU. Sound is still missing. The five games were measured in gopher64-t. Our own test program took 3.88 ms on a console and 4.39 ms there, so the console should be a little faster. Numbers marked *estimate* are not measured.
+The CPU needs 1.5 to 4.1 ms of a 16.7 ms frame in five Game Boy games, and up to 8.5 ms in the heaviest of ten Color games. The RSP draws the picture in 4.5 to 7 ms beside it. Sound is still missing.
+
+Times are from a console where it says so, otherwise from gopher64-t. For the CPU the console was 0 to 6 % faster than that emulator, for the RSP about 22 % slower. Numbers marked *estimate* are not measured.
 
 ## Time per frame
 
 | Part | Runs on | Time |
 |---|---|---|
-| CPU, normal speed | VR4300 | 1.5 to 5.5 ms, measured without picture and sound |
-| CPU, double speed | VR4300 | 2.1 to 8.6 ms, some frames of Shantae 11 to 12 ms, loading up to 20 ms |
+| CPU, normal speed | VR4300 | 1.5 to 4.1 ms; Wario Land on the console 3.7 ms |
+| CPU, double speed | VR4300 | on the console: Shantae 8.4 ms, 13 % of its frames 9 to 12 ms, loading up to 17 ms; Rayman 5.2, Donkey Kong Country 5.0, Mega Man Xtreme 2 4.1 ms |
 | Lists for the picture | VR4300 | 0.7 to 1.5 ms |
-| Picture | RSP | 3.4 to 5.7 ms beside the CPU |
+| Picture | RSP | on the console: Castlevania II 4.5 ms, Pokemon Red 6.9 ms, beside the CPU |
 | Scaling | RDP | not built yet |
 | Sound | VR4300 | about 1 ms, *estimate* |
 
@@ -32,7 +34,9 @@ The CPU core reports the start of each line. We store the picture registers for 
 
 The first write to video RAM after a line waits until the RSP has drawn all lines so far, then writes go straight to memory until the next line. Sprites are copied for each batch, so a write to them only sends the lines so far. The first picture after the LCD was switched on stays white, as on the console.
 
-What a game changes in the middle of a line is seen from the next line on. gb64's own picture code is not used: it depends on Nintendo's kit and on a signal register that belongs to libdragon's queue.
+What a game changes in the middle of a line is seen from the next line on.
+
+The CPU waits for the RSP at the first write to video RAM after the last line. In Castlevania II on the console that and the CPU together took 16.1 ms in the worst frame, with nothing between the frames. The first thing to try is keeping the writes in a list until the RSP is done. gb64's own picture code is not used: it depends on Nintendo's kit and on a signal register that belongs to libdragon's queue.
 
 ## Sound
 
@@ -52,3 +56,12 @@ Saves of gb64 begin with `SVID` and hold a compressed state. The core must recog
 
 Nothing changes in the menu. It loads `/menu/emulators/gb.v64` or `gbc.v64`, puts the game at cartridge offset `0x200000` and the save into FlashRAM. We ship one build under both names, below 2 MB. The core takes the size, the cartridge type and Color support from the game's header at `0x200134`.
 
+## What is still different from the real one
+
+Compared with SameBoy, the first 120,000 instructions of Tetris, Link's Awakening, Pokemon Red and Wario Land are the same, with all registers and cycles. Of 200 pictures, 40 from each of five games, 189 are the same in every pixel.
+
+1. Castlevania II reads STAT in the first cycle of a line and gets another value than in SameBoy. The game notices 3 instructions later.
+2. Wario Land leaves SameBoy's path between pictures 1,440 and 1,500. The cause isn't known.
+3. One line of one picture in Link's Awakening changes its scrolling in the middle.
+4. The third picture phase follows sprites, scrolling and the window, but only in whole cycles, and for games that look at STAT.
+5. The clock and MBC2 have not run yet.
