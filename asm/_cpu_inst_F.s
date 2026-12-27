@@ -73,9 +73,19 @@ GB_LD_A_a16:
     j DECODE_NEXT
     move GB_A, $v0
 GB_EI:
+    # local: a waiting interrupt comes after the next instruction
     li $at, INTERRUPTS_ENABLED
-    jal CHECK_FOR_INTERRUPT
+    lbu TMP2, CPU_STATE_INTERRUPTS(CPUState)
+    bnez TMP2, DECODE_NEXT
     sb $at, CPU_STATE_INTERRUPTS(CPUState)
+    read_register_direct TMP2, REG_INTERRUPTS_REQUESTED
+    read_register_direct $at, REG_INTERRUPTS_ENABLED
+    and $at, $at, TMP2
+    beqz $at, DECODE_NEXT
+    addi TMP2, CYCLES_RUN, 1
+    sll TMP2, TMP2, 8
+    jal QUEUE_STOPPING_POINT
+    addi TMP2, TMP2, CPU_STOPPING_POINT_TYPE_INTERRUPT
     j DECODE_NEXT
     nop
 GB_ERROR_9:
