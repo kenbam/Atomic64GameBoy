@@ -26,7 +26,7 @@ struct mem {
     uint16_t colors[64];
     // Ours, unknown to the assembly
     uint32_t rom_banks, ram_banks;
-    uint8_t mbc;
+    uint8_t color_game;
 };
 #define REG(m, addr) ((m)->misc[(addr) - 0xFE00])
 _Static_assert(offsetof(mem_t, misc) == 0xD0 && offsetof(mem_t, wram) == 0x2D0 && offsetof(mem_t, vram) == 0x82D8 && offsetof(mem_t, colors) == 0xC2D8, "asm/memory.inc");

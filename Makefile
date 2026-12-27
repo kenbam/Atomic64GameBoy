@@ -4,7 +4,8 @@ include $(N64_INST)/include/n64.mk
 APP ?= bench
 COUNT ?= 0
 LAB ?= 0
-N64_CFLAGS += -DLAB=$(LAB)
+PICTURE ?= 0
+N64_CFLAGS += -DLAB=$(LAB) -DCOUNT=$(COUNT) -DPICTURE=$(PICTURE) $(EXTRA)
 all: $(APP).z64
 $(BUILD_DIR)/cpu.o: $(wildcard asm/*)
 	@mkdir -p $(dir $@)

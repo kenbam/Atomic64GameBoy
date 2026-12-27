@@ -19,7 +19,7 @@
 
 .set VALIDATE_STATE, 0
 
-# local: --defsym COUNT=1 counts the instructions for the tests
+# local: --defsym COUNT=1 counts the instructions for the tests, 2 also counts them per address
 .ifndef COUNT
 .set COUNT, 0
 .endif
@@ -106,6 +106,14 @@ DECODE_V0:
     lui $at, %hi(cpuInstructionTable)
     sll $v0, $v0, 2 # multiply instruction value by 4
     add $at, $v0, $at
+.if COUNT > 1
+    sll TMP2, GB_PC, 2
+    lui $at, %hi(gProfile)
+    addu $at, $at, TMP2
+    lw $v1, %lo(gProfile)($at)
+    addiu $v1, $v1, 1
+    sw $v1, %lo(gProfile)($at)
+.endif
     lw TMP2, (%lo(cpuInstructionTable))($at)
     jr TMP2
     addi CYCLES_RUN, CYCLES_RUN, CYCLES_PER_INSTR

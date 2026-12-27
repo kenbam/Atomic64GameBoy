@@ -6,6 +6,9 @@
 extern char GB_DO_READ_NOP[], GB_DO_WRITE_NOP[], GB_DO_READ_FF[], GB_DO_WRITE_FF[], GB_WRITE_ROM_BANK[], mbc3ReadTimer[], mbc3WriteTimer[];
 extern char GB_DO_READ_MBC2[], GB_DO_WRITE_MBC2[];
 uint32_t gInstructions;
+#if COUNT > 1
+uint32_t gProfile[0x10001];
+#endif
 
 // One small routine per page: address in $t4, value in $v0 (read) or $t5 (write).
 static uint32_t code[2][16][8] __attribute__((aligned(32)));
@@ -107,7 +110,7 @@ void cpu_wrap(cpu_t *cpu) {
     for (int i = cpu->next_event / 4; i < 16; i++) cpu->events[i] -= part << 8;
 }
 
-// State after the boot ROM of the first Game Boy
+// State after the boot ROM of the first Game Boy, or of the Color for its games
 int gb_start(cpu_t *cpu, mem_t *m, const uint8_t *rom, size_t size) {
     memset(m, 0, sizeof *m); cpu_reset(cpu);
     static const uint8_t ram_banks[8] = { 0, 1, 1, 4, 16, 8 };
@@ -127,6 +130,7 @@ int gb_start(cpu_t *cpu, mem_t *m, const uint8_t *rom, size_t size) {
     gb_pad(m, 0);
     cpu_event(cpu, 0, 3);   // The first line starts
     return 1;
+    if (rom[0x143] & 0x80) { cpu->color = m->color_game = 1; cpu->a = 0x11; cpu->f = 0x80; cpu->c = 0; cpu->d = 0xFF; cpu->e = 0x56; cpu->h = 0; cpu->l = 0x0D; memset(m->colors, 0xFF, sizeof m->colors); }
 }
 // Bits: A, B, Select, Start, Right, Left, Up, Down
 void gb_pad(mem_t *m, uint8_t pressed) { REG(m, 0xFF03) = ~(pressed >> 4 | pressed << 4); }
