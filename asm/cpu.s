@@ -23,6 +23,10 @@
 .ifndef COUNT
 .set COUNT, 0
 .endif
+# local: --defsym PICTURE=1 records every line for src/picture.c
+.ifndef PICTURE
+.set PICTURE, 0
+.endif
 
 .data
 .include "asm/_cpu_inst_table.s"
@@ -102,10 +106,6 @@ DECODE_NEXT:
     addiu TMP2, TMP2, 1
     sw TMP2, %lo(gInstructions)($at)
 .endif
-DECODE_V0:
-    lui $at, %hi(cpuInstructionTable)
-    sll $v0, $v0, 2 # multiply instruction value by 4
-    add $at, $v0, $at
 .if COUNT > 1
     sll TMP2, GB_PC, 2
     lui $at, %hi(gProfile)
@@ -114,6 +114,10 @@ DECODE_V0:
     addiu $v1, $v1, 1
     sw $v1, %lo(gProfile)($at)
 .endif
+DECODE_V0:
+    lui $at, %hi(cpuInstructionTable)
+    sll $v0, $v0, 2 # multiply instruction value by 4
+    add $at, $v0, $at
     lw TMP2, (%lo(cpuInstructionTable))($at)
     jr TMP2
     addi CYCLES_RUN, CYCLES_RUN, CYCLES_PER_INSTR
@@ -278,3 +282,6 @@ _GB_CALC_UNSCALED_CLOCKS_NORMAL_SPEED:
 .include "asm/_registers.s"
 .include "asm/_mbc7.s"
 .include "asm/_mbc.s"
+.if PICTURE
+.include "asm/_picture.s"
+.endif

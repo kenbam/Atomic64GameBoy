@@ -79,7 +79,12 @@ static void bank_mbc5(mem_t *m, int addr, int value) {
     map_rom(m, 4, rom_bank(m, m->rom_high << 8 | m->rom_low));
 }
 
-void setVRAMBank(mem_t *m, int bank) { for (int i = 0; i < 2; i++) map_flat(m, 8 + i, m->vram + (bank & 1) * 0x2000 + i * 0x1000); }
+void map_vram(mem_t *m) { m->write[8] = code[1][8]; m->write[9] = code[1][9]; }
+void setVRAMBank(mem_t *m, int bank) {
+    void *write = m->write[8];
+    for (int i = 0; i < 2; i++) map_flat(m, 8 + i, m->vram + (bank & 1) * 0x2000 + i * 0x1000);
+    if (write && write != code[1][8]) m->write[8] = m->write[9] = write;    // Lines still wait for the RSP
+}
 void setInternalRamBank(mem_t *m, int bank) {
     bank &= 7; if (!bank) bank = 1;
     map_flat(m, 0xD, m->wram + bank * 0x1000);
@@ -125,12 +130,12 @@ int gb_start(cpu_t *cpu, mem_t *m, const uint8_t *rom, size_t size) {
     m->read[0xF] = GB_DO_READ_FF; m->write[0xF] = GB_DO_WRITE_FF;
     setInternalRamBank(m, 1);
     cpu->a = 0x01; cpu->f = 0xB0; cpu->c = 0x13; cpu->e = 0xD8; cpu->h = 0x01; cpu->l = 0x4D; cpu->sp = 0xFFFE; cpu->pc = 0x100;
+    if (rom[0x143] & 0x80) { cpu->color = m->color_game = 1; cpu->a = 0x11; cpu->f = 0x80; cpu->c = 0; cpu->d = 0xFF; cpu->e = 0x56; cpu->h = 0; cpu->l = 0x0D; memset(m->colors, 0xFF, sizeof m->colors); }
     static const uint8_t regs[][2] = { {0x00, 0xCF}, {0x02, 0x7E}, {0x07, 0xF8}, {0x0F, 0xE1}, {0x10, 0x80}, {0x11, 0xBF}, {0x12, 0xF3}, {0x14, 0xBF}, {0x24, 0x77}, {0x25, 0xF3}, {0x26, 0xF1}, {0x40, 0x91}, {0x41, 0x81}, {0x47, 0xFC}, {0x48, 0xFF}, {0x49, 0xFF}, {0x55, 0xFF} };
     for (int i = 0; i < sizeof regs / 2; i++) REG(m, 0xFF00 + regs[i][0]) = regs[i][1];
     gb_pad(m, 0);
     cpu_event(cpu, 0, 3);   // The first line starts
     return 1;
-    if (rom[0x143] & 0x80) { cpu->color = m->color_game = 1; cpu->a = 0x11; cpu->f = 0x80; cpu->c = 0; cpu->d = 0xFF; cpu->e = 0x56; cpu->h = 0; cpu->l = 0x0D; memset(m->colors, 0xFF, sizeof m->colors); }
 }
 // Bits: A, B, Select, Start, Right, Left, Up, Down
 void gb_pad(mem_t *m, uint8_t pressed) { REG(m, 0xFF03) = ~(pressed >> 4 | pressed << 4); }

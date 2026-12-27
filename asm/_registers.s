@@ -442,6 +442,10 @@ _GB_WRITE_REG_LCDC:
     sw $ra, 0($sp)
 
 _GB_WRITE_REG_LCDC_ON:
+.if PICTURE # local: the first picture after this stays white
+    la TMP2, gLinesRecorded
+    sw TMP2, 12(TMP2)
+.endif
 
     read_register_direct $at, REG_LCDC_STATUS
     andi $at, $at, %lo(~REG_LCDC_STATUS_MODE)
@@ -794,6 +798,14 @@ _GB_STOP_DMA:
     write_register_direct $at, REG_HDMA5
 
 GB_DMA_BLOCK:
+.if PICTURE # local
+    addi $sp, $sp, -8
+    sw $ra, 0($sp)
+    jal BLOCK_COPY_GUARD
+    nop
+    lw $ra, 0($sp)
+    addi $sp, $sp, 8
+.endif
     read_register_direct $at, REG_KEY1
     andi $at, $at, REG_KEY1_CURRENT_SPEED
     beqz $at, _GB_DMA_BLOCK_START

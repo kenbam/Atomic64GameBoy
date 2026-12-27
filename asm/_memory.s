@@ -136,7 +136,11 @@ GB_DO_WRITE_REGISTERS_CALL:
 
     # check for sprites
     slti $at, TMP2, 0xEA0 
+.if PICTURE
+    bnez $at, WRITE_SPRITE # local
+.else
     bnez $at, _GB_BASIC_REGISTER_WRITE
+.endif
 
     # check for unwritable region
     slti $at, TMP2, 0xF00
@@ -227,11 +231,11 @@ GB_DO_READ_FF:
 
     srl $at, ADDR, 12 # load bank in $at
 _GB_DO_READ_RAM:
+    sll $at, $at, 2 # local: was missing, reads from F000 to FDFF crashed
     add $at, $at, Memory # lookup start of bank in array at Memory
     lw $at, 0($at) # load start of memory bank
     andi $v0, ADDR, 0xFFF # keep offset in ADDR
     add $at, $v0, $at # use address relative to memory bank
-    sll $at, $at, 2 # local: was missing, reads from F000 to FDFF crashed
     jr $ra
     lbu $v0, 0($at) # load the byte
 

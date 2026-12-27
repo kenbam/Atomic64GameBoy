@@ -299,6 +299,15 @@ _ENTER_MODE_0_SKIP_DMA:
     andi $at, $at, REG_KEY1_CURRENT_SPEED
     beqz $at, _QUEUE_NEXT_MODE_0
     li TMP2, REG_LCDC_STATUS_MODE_0_CYCLES
+.if PICTURE # local: phase 3 took this from it
+    lui $at, %hi(gPhase3Extra)
+    lw $at, %lo(gPhase3Extra)($at)
+    sub TMP2, TMP2, $at
+    read_register_direct $at, REG_KEY1
+    andi $at, $at, REG_KEY1_CURRENT_SPEED
+    beqz $at, _QUEUE_NEXT_MODE_0
+    nop
+.endif
     # in double speed mode screen events take double the number of cycles
     sll TMP2, TMP2, 1 
 _QUEUE_NEXT_MODE_0:
@@ -444,6 +453,10 @@ _ENTER_MODE_2_SKIP_SCREEN_START:
 
 ENTER_MODE_3:
     read_register_direct TMP3, REG_LY
+.if PICTURE
+    jal RECORD_LINE # local
+    nop
+.endif
     # load current LCDC status flag
     jal CHECK_LCDC_STAT_FLAG
     read_register_direct Param0, REG_LCDC_STATUS
@@ -453,6 +466,15 @@ ENTER_MODE_3:
     andi $at, $at, REG_KEY1_CURRENT_SPEED
     beqz $at, _QUEUE_NEXT_MODE_3
     li TMP2, REG_LCDC_STATUS_MODE_3_CYCLES
+.if PICTURE # local: sprites and scrolling make it longer
+    lui $at, %hi(gPhase3Extra)
+    lw $at, %lo(gPhase3Extra)($at)
+    add TMP2, TMP2, $at
+    read_register_direct $at, REG_KEY1
+    andi $at, $at, REG_KEY1_CURRENT_SPEED
+    beqz $at, _QUEUE_NEXT_MODE_3
+    nop
+.endif
     sll TMP2, TMP2, 1
 _QUEUE_NEXT_MODE_3:
     add TMP2, TMP2, TMP4

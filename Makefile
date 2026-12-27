@@ -9,8 +9,11 @@ N64_CFLAGS += -DLAB=$(LAB) -DCOUNT=$(COUNT) -DPICTURE=$(PICTURE) $(EXTRA)
 all: $(APP).z64
 $(BUILD_DIR)/cpu.o: $(wildcard asm/*)
 	@mkdir -p $(dir $@)
-	$(N64_CC) -c -march=vr4300 -mtune=vr4300 -mabi=o64 -Wa,-I. -Wa,--defsym,COUNT=$(COUNT) -o $@ asm/cpu.s
-$(BUILD_DIR)/$(APP).elf: $(BUILD_DIR)/$(APP).o $(BUILD_DIR)/gb.o $(BUILD_DIR)/enter.o $(BUILD_DIR)/cpu.o
+	$(N64_CC) -c -march=vr4300 -mtune=vr4300 -mabi=o64 -Wa,-I. -Wa,--defsym,COUNT=$(COUNT) -Wa,--defsym,PICTURE=$(PICTURE) -o $@ asm/cpu.s
+ifeq ($(PICTURE),1)
+PICTURE_OBJECTS = $(BUILD_DIR)/picture.o $(BUILD_DIR)/rsp_lines.o
+endif
+$(BUILD_DIR)/$(APP).elf: $(PICTURE_OBJECTS) $(BUILD_DIR)/$(APP).o $(BUILD_DIR)/gb.o $(BUILD_DIR)/enter.o $(BUILD_DIR)/cpu.o
 ifeq ($(APP),lab)
 N64_ROM_ELFCOMPRESS = 0
 else
