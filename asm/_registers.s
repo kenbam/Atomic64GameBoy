@@ -221,7 +221,7 @@ _GB_WRITE_INTERRUPTS_ENABLED:
 ########################
 
 _GB_WRITE_REG_JOYP:
-    ori VAL, VAL, 0xF # set all buttons to high
+    ori VAL, VAL, 0xCF # set all buttons to high, local: and the two bits without a use
     andi $at, VAL, 0x10
     bnez $at, _GB_WRITE_REG_JOYP_NEXT
     read_register_direct TMP2, _REG_JOYSTATE
