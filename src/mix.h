@@ -1,0 +1,26 @@
+// A small Game Boy program of our own: a loop over work RAM with calls, stack, 16-bit sums and a VBlank interrupt.
+static const uint8_t mix_code[] = {
+    0x31, 0xFE, 0xDF,           // ld sp, DFFE
+    0x3E, 0x01, 0xE0, 0xFF, 0xFB,   // IE = 1, ei
+    0x21, 0x00, 0xC0,           // outer: ld hl, C000
+    0x11, 0x00, 0xC4,           // ld de, C400
+    0x06, 0x40,                 // ld b, 64
+    0x2A, 0xC6, 0x07, 0x4F,     // loop: ldi a,(hl); add 7; ld c,a
+    0x1A, 0xA9, 0x12, 0x13,     // ld a,(de); xor c; ld (de),a; inc de
+    0xCB, 0x37, 0xE6, 0x1F, 0xFE, 0x10,     // swap a; and 1F; cp 10
+    0x38, 0x02, 0xCB, 0x19,     // jr c, +2; rr c
+    0xCD, 0x80, 0x01,           // call sub
+    0x05, 0x20, 0xE8,           // dec b; jr nz, loop
+    0xF0, 0x80, 0x3C, 0xE0, 0x80,   // ldh a,(80); inc a; ldh (80),a
+    0xC3, 0x58, 0x01,           // jp outer
+};
+static const uint8_t mix_sub[] = { 0xE5, 0xD5, 0x62, 0x6B, 0x19, 0x7C, 0xB5, 0xD1, 0xE1, 0xC9 };    // at 0180
+static const uint8_t mix_vblank[] = { 0xF5, 0xF0, 0x81, 0x3C, 0xE0, 0x81, 0xF1, 0xD9 };             // at 0040
+static uint8_t mix_rom[0x8000] __attribute__((aligned(16)));
+static void mix_make(void) {
+    memset(mix_rom, 0, sizeof mix_rom);
+    memcpy(mix_rom + 0x100, (uint8_t[]){0xC3, 0x50, 0x01}, 3);
+    memcpy(mix_rom + 0x150, mix_code, sizeof mix_code);
+    memcpy(mix_rom + 0x180, mix_sub, sizeof mix_sub);
+    memcpy(mix_rom + 0x40, mix_vblank, sizeof mix_vblank);
+}
