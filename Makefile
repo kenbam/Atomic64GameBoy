@@ -14,9 +14,10 @@ ifeq ($(PICTURE),1)
 PICTURE_OBJECTS = $(BUILD_DIR)/picture.o $(BUILD_DIR)/rsp_lines.o
 endif
 $(BUILD_DIR)/$(APP).elf: $(PICTURE_OBJECTS) $(BUILD_DIR)/$(APP).o $(BUILD_DIR)/gb.o $(BUILD_DIR)/enter.o $(BUILD_DIR)/cpu.o
-ifeq ($(APP),lab)
+ifneq ($(filter 1,$(LAB))$(filter lab,$(APP)),)
 N64_ROM_ELFCOMPRESS = 0
-else
+endif
+ifneq ($(APP),lab)
 $(BUILD_DIR)/$(APP).dfs: $(wildcard filesystem/*)
 $(APP).z64: $(BUILD_DIR)/$(APP).dfs
 endif
