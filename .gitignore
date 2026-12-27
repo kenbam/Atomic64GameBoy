@@ -1,0 +1,9 @@
+/build/
+/games/
+/out/
+/data/
+*.z64
+*.gb
+*.gbc
+*.sav
+*.o
