@@ -61,6 +61,7 @@ GB_JR:
     jal SET_GB_PC
     addi Param0, Param0, 1 # increment PC from reading byte
     j DECODE_NEXT
+    nop # local: the next line of GB_ADD_HL_DE ran here and made JR a cycle too long
 GB_ADD_HL_DE:
     addi CYCLES_RUN, CYCLES_RUN, CYCLES_PER_INSTR # update cycles run
     sll Param0, GB_D, 8 # load high order bits
