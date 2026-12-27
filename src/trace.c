@@ -1,7 +1,7 @@
 // One instruction at a time, for tools that look for the first difference to another emulator.
 // Prints a sum over the program counters every EVERY instructions, and all registers from FIRST on. Needs COUNT=1.
 #include <libdragon.h>
-#include "gb.h"
+#include "picture.h"
 #ifndef FIRST
 #define FIRST 0xFFFFFFFF
 #endif
@@ -24,6 +24,9 @@ int main(void) {
     int size = 0; uint8_t *rom = asset_load("rom:/game.gb", &size);
     static cpu_t cpu; static mem_t mem __attribute__((aligned(16)));
     if (!gb_start(&cpu, &mem, rom, size)) { debugf("TRACE not supported\n"); while (1) {} }
+#if PICTURE
+    picture_init();
+#endif
     uint32_t n = 0, sum = 0; int f = 0; uint32_t end = 144 * 114;
     gb_pad(&mem, pad(0));
     while (n < LAST) {

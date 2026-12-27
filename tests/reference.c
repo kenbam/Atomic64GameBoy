@@ -10,7 +10,7 @@
 
 static uint32_t pixels[160 * 144], last[160 * 144];
 static unsigned long pictures, instructions, first, count, every, clock_now;
-static uint32_t sum; static int mode;
+static unsigned long long now; static uint32_t sum; static int mode;
 static uint32_t encode(GB_gameboy_t *gb, uint8_t r, uint8_t g, uint8_t b) { return r << 16 | g << 8 | b; }
 static void vblank(GB_gameboy_t *gb, GB_vblank_type_t type) { memcpy(last, pixels, sizeof last); pictures++; }
 static uint8_t pad(int f) {
@@ -20,7 +20,7 @@ static uint8_t pad(int f) {
 }
 static void step(GB_gameboy_t *gb, uint16_t at, uint8_t opcode) {
     if (mode == 1 && instructions >= first && instructions < first + count)
-        printf("T %lu %04x %04x %04x %04x %04x %04x ly %02x div %02x\n", instructions, at, gb->af, gb->bc, gb->de, gb->hl, gb->sp, gb->io_registers[GB_IO_LY], gb->div_counter >> 8);
+        printf("T %lu %04x %04x %04x %04x %04x %04x ly %02x cycle %llu\n", instructions, at, gb->af, gb->bc, gb->de, gb->hl, gb->sp, gb->io_registers[GB_IO_LY], now / 8);
     sum = sum * 31 + at;
     instructions++;
     if (mode == 2 && instructions % every == 0) printf("S %lu %08x\n", instructions, sum);
@@ -50,7 +50,7 @@ int main(int argc, char **argv) {
     if (gb.io_registers[GB_IO_LCDC] & 0x80) { GB_write_memory(&gb, 0xFF40, 0x11); }
     GB_write_memory(&gb, 0xFF40, 0x91);
     GB_set_execution_callback(&gb, step); pictures = 0;
-    unsigned long long now = 0, target = 144 * 114 * 8ull;
+    now = 0; unsigned long long target = 144 * 114 * 8ull;
     int frames = mode ? 1 << 30 : first;
     for (int n = 0; n < frames; n++, target += 17556 * 8) {
         uint8_t p = pad(n); GB_set_key_mask(&gb, p >> 4 | p << 4);
