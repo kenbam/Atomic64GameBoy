@@ -19,6 +19,11 @@
 
 .set VALIDATE_STATE, 0
 
+# local: --defsym COUNT=1 counts the instructions for the tests
+.ifndef COUNT
+.set COUNT, 0
+.endif
+
 .data
 .include "asm/_cpu_inst_table.s"
 .text
@@ -91,6 +96,12 @@ DECODE_NEXT:
     lbu $v0, 0(PC_MEM_POINTER)
     addi PC_MEM_POINTER, PC_MEM_POINTER, 1
     addi GB_PC, GB_PC, 1
+.if COUNT
+    lui $at, %hi(gInstructions)
+    lw TMP2, %lo(gInstructions)($at)
+    addiu TMP2, TMP2, 1
+    sw TMP2, %lo(gInstructions)($at)
+.endif
 DECODE_V0:
     lui $at, %hi(cpuInstructionTable)
     sll $v0, $v0, 2 # multiply instruction value by 4

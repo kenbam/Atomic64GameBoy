@@ -190,11 +190,8 @@
     lui $at, %hi(\name)
     addiu $at, $at, %lo(\name)
     jalr $ra, $at
-.if DEBUG
-    addi $sp, $sp, -4 * (\paramCount)
-    addi $sp, $sp, 4 * (\paramCount)
-.else
-    nop
-.endif
+    # local: o64 functions may write 32 bytes above their stack pointer
+    addi $sp, $sp, -32
+    addi $sp, $sp, 32
 
 .endm

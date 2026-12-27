@@ -261,6 +261,7 @@ DEQUEUE_STOPPING_POINT_J_TABLE_END:
 # 1140
 
 ENTER_MODE_0:
+.if 0 # local: there is no picture task to wait for
     # check if ppu is rendering
     lw $at, ST_FLAGS($fp)
     andi $at, $at, RUN_CPU_FLAGS_RENDER
@@ -278,6 +279,7 @@ ENTER_MODE_0_WAIT_FOR_MODE_0:
     lw $at, SP_STATUS_REG
     andi $at, $at, MODE_3_FLAG
     bnez $at, ENTER_MODE_0_WAIT_FOR_MODE_0
+.endif
 
 ENTER_MODE_0_SKIP_WAIT:
     read_register_direct $at, REG_HDMA5
@@ -376,10 +378,7 @@ ENTER_LAST_LINE:
     write_register_direct TMP3, REG_LY
     
 ENTER_MODE_2:
-    la TMP3, MODE_2_FLAG_SET
-    la $at, SP_STATUS_REG
-    sw TMP3, 0($at)
-
+    # local: the signal to the RSP is gone, libdragon's queue owns SP_STATUS
     read_register_direct TMP3, REG_LY
     # load current LCDC status flag
     jal CHECK_LCDC_STAT_FLAG

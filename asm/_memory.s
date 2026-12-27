@@ -109,18 +109,14 @@ GB_WRITE_ROM_BANK:
     lw Param0, MEMORY_BANK_SWITCHING(Memory)
     save_state_on_stack
 
-.if DEBUG
-    addi $sp, $sp, -16
-.endif
+    addi $sp, $sp, -32 # local: room for the arguments in o64
 
     move $a0, Memory
     move $a1, ADDR
     jalr $ra, Param0
     move $a2, VAL
 
-.if DEBUG
-    addi $sp, $sp, 16
-.endif
+    addi $sp, $sp, 32
 
     restore_state_from_stack
     jr $ra
