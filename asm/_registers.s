@@ -258,36 +258,40 @@ _GB_WRITE_REG_INFRARED: # local: a read shows no light
 _GB_WRITE_REG_SERIAL:
     addi $sp, $sp, -8
     sw $ra, 0($sp)
+    jal REMOVE_STOPPING_POINT # local: a write without a start ends a transfer too
+    li Param0, CPU_STOPPING_POINT_SERIAL_RECIEVE
     andi $at, VAL, REG_SERIAL_TRANSFER
     beqz $at, _GB_WRITE_REG_SERIAL_END
-    nop
-    jal REMOVE_STOPPING_POINT
-    li Param0, CPU_STOPPING_POINT_SERIAL_RECIEVE
-
     andi $at, VAL, REG_SERIAL_CLOCK
     beqz $at, _GB_WRITE_REG_SERIAL_END
 
+    # local: the clock comes from DIV, so the first of its 16 edges is up to 64 cycles away, or 2 of the fast ones
     li TMP2, 1024
     lbu $at, CPU_STATE_GBC(CPUState)
     beqz $at, _GB_WRITE_REG_SERIAL_SCHEDULE
-    
     andi $at, VAL, REG_SERIAL_SPEED
-    beqz $at, _GB_WRITE_REG_SERIAL_CHECK_SPEED
-    nop
-    srl TMP2, TMP2, 1
-
-_GB_WRITE_REG_SERIAL_CHECK_SPEED:
-    read_register_direct $at, REG_KEY1
-    andi $at, $at, REG_KEY1_CURRENT_SPEED
     beqz $at, _GB_WRITE_REG_SERIAL_SCHEDULE
     nop
-    srl TMP2, TMP2, 1
+    li TMP2, 32
 _GB_WRITE_REG_SERIAL_SCHEDULE:
+    read_register16_direct $at, _REG_DIV_OFFSET
+    srl $at, $at, 2
+    add $at, $at, CYCLES_RUN
+    srl Param0, TMP2, 4
+    addi Param0, Param0, -1
+    and $at, $at, Param0
+    sub TMP2, TMP2, $at
+    addi TMP2, TMP2, -1 # the write is in the last cycle
     add TMP2, TMP2, CYCLES_RUN
     sll TMP2, TMP2, 8
     jal QUEUE_STOPPING_POINT
     addi TMP2, TMP2, CPU_STOPPING_POINT_SERIAL_RECIEVE
 _GB_WRITE_REG_SERIAL_END:
+    lbu $at, CPU_STATE_GBC(CPUState)
+    bnez $at, _GB_WRITE_REG_SERIAL_KEEP
+    ori VAL, VAL, 0x7C # local: no use, always set
+    ori VAL, VAL, REG_SERIAL_SPEED # nor has the speed on a Game Boy
+_GB_WRITE_REG_SERIAL_KEEP:
     write_register_direct VAL, REG_SERIAL
     lw $ra, 0($sp)
     jr $ra
