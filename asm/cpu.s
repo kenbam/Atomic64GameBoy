@@ -29,6 +29,7 @@
 .endif
 
 .data
+.balign 0x2000 # local: see the end
 .include "asm/_cpu_inst_table.s"
 .text
 
@@ -288,4 +289,19 @@ _GB_CALC_UNSCALED_CLOCKS_NORMAL_SPEED:
 .include "asm/_sound.s"
 .if PICTURE
 .include "asm/_picture.s"
+.endif
+
+.if PICTURE && !COUNT
+# local: the caches are direct mapped, and a shift of the hot code or data costs Shantae more than a
+# millisecond per picture. So this section has a fixed size, and constants and variables start on a
+# border of 8 KB, one turn of the data cache, however long the code is
+.org 0x36B8
+.word CONSTANTS_START, VARIABLES_START # so the linker keeps them
+.section .rodata
+.balign 0x2000
+CONSTANTS_START: .word 0
+.section .bss
+.balign 0x2000
+VARIABLES_START: .space 16
+.text
 .endif

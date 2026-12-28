@@ -298,6 +298,8 @@ _GB_WRITE_REG_SERIAL_KEEP:
     addi $sp, $sp, 8
 
     
+.section .gnu.linkonce.t.cold, "ax", @progbits # local: kept apart, see the end of cpu.s
+.balign 4
 _GB_WRITE_REG_DIV:
     addi $sp, $sp, -8
     sw $ra, 0($sp)
@@ -474,7 +476,8 @@ TIMER_REQUEST:
     lw $ra, 0($sp)
     jr $ra
     addi $sp, $sp, 8
-    
+.text
+
 _GB_WRITE_REG_INT_REQ:
     addi $sp, $sp, -8
     sw $ra, 0($sp)

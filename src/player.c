@@ -9,18 +9,23 @@
 
 enum { GAME = 0x10200000, SPARE = 0x180000 };      // SPARE: what the program needs besides the game
 
+#ifdef MEASURE       // The same program with a recording of buttons, for its speed on the console
+#include "console.h"
+#include "measure.h"
+#define BY_ITSELF
+#endif
 #ifdef BY_ITSELF     // For a test without anybody at the console, never for a card that someone plays from: A after 5 s, then three times
 #define TITLE "Test: presses A by itself"
-static joypad_buttons_t buttons(void) {
+COLD static joypad_buttons_t buttons(void) {
     static uint32_t first; uint32_t now = get_ticks_ms(); if (!first) first = now;
     return (joypad_buttons_t){ .a = now - first >= 5000 && now - first < 5200 };
 }
 #else
 #define TITLE NULL
-static joypad_buttons_t buttons(void) { joypad_poll(); return joypad_get_buttons(JOYPAD_PORT_1); }
+COLD static joypad_buttons_t buttons(void) { joypad_poll(); return joypad_get_buttons(JOYPAD_PORT_1); }
 #endif
 // One page of text. A | in it: what is behind stands in a second column. wait: until someone presses A and lets go
-static void page(const char *title, const char *text, bool wait) {
+COLD static void page(const char *title, const char *text, bool wait) {
     display_init(RESOLUTION_320x240, DEPTH_16_BPP, 2, GAMMA_NONE, FILTERS_RESAMPLE); rdpq_init();
     static rdpq_font_t *font; if (!font) { font = rdpq_font_load_builtin(FONT_BUILTIN_DEBUG_VAR); rdpq_text_register_font(1, font); }
     rdpq_font_style(font, 0, &(rdpq_fontstyle_t){ .color = RGBA32(232, 232, 236, 255) }); rdpq_font_style(font, 1, &(rdpq_fontstyle_t){ .color = RGBA32(150, 200, 120, 255) });
@@ -36,19 +41,22 @@ static void page(const char *title, const char *text, bool wait) {
     while (buttons().a) {}
     rspq_wait(); display_close(); vi_close();       // As in screen_close()
 }
-static void refuse(const char *title, const char *text) { page(title, text, false); while (1) {} }
+COLD static void refuse(const char *title, const char *text) { page(title, text, false); while (1) {} }
 
 #ifdef BY_ITSELF
-static uint8_t pad(void) { static int frame; frame++; return frame <= 180 && frame % 60 >= 50; }
+COLD static uint8_t pad(void) { static int frame; frame++; return frame <= 180 && frame % 60 >= 50; }
 #else
-static uint8_t pad(void) {
+COLD static uint8_t pad(void) {
     joypad_poll(); joypad_inputs_t in = joypad_get_inputs(JOYPAD_PORT_1); joypad_buttons_t b = in.btn;
     bool right = b.d_right || in.stick_x > 40, left = b.d_left || in.stick_x < -40, up = b.d_up || in.stick_y > 40, down = b.d_down || in.stick_y < -40;
     return b.a | b.b << 1 | b.z << 2 | b.start << 3 | (right && !left) << 4 | (left && !right) << 5 | (up && !down) << 6 | (down && !up) << 7;
 }
 #endif
 
-int main(void) {
+COLD int main(void) {
+#ifdef MEASURE
+    uint32_t *r = console_begin();
+#endif
     joypad_init(); vi_init();       // One more than the closes, so the TV keeps its signal when the display closes
     uint32_t header[0x50 / 4] __attribute__((aligned(16))); data_cache_hit_writeback_invalidate(header, sizeof header); dma_read(header, GAME + 0x100, sizeof header);
     const uint8_t *h = (uint8_t *)header; int type = h[0x47], code = h[0x48]; uint32_t size = 0x8000u << (code & 15);
@@ -69,6 +77,9 @@ int main(void) {
         default: break;
     }
     page(TITLE ? TITLE : mem.color_game ? "Game Boy Color" : "Game Boy", "D-pad or stick\nA, B, Start\nZ\nR\n\nA: start the game|Move\nthe same\nSelect\nSize of the picture", true);
+#ifdef MEASURE
+    measure(&cpu, &mem, r); screen_close(); console_end(FRAMES);
+#endif
     screen_t screen = SCREEN_FITTED; run_start(screen); bool was = false, told = false;
     while (1) {
         run_frame(&cpu, &mem, pad(), 0); bool r = joypad_get_buttons(JOYPAD_PORT_1).r;

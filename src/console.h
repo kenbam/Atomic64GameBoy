@@ -3,7 +3,7 @@
 #include <libdragon.h>
 
 enum { BLOCK = 0x400 };
-static uint32_t block[BLOCK / 4] __attribute__((aligned(16)));
+static uint32_t block[0x2000 / 4] __attribute__((aligned(16)));    // Only BLOCK is used. One turn of the data cache, so it moves nothing behind it in there
 extern const uint32_t lab_mark[6];
 __attribute__((used, aligned(16), section(".rodata.lab_mark"))) const uint32_t lab_mark[6] = { 0x4E363445, 0x4C414231, (uint32_t)block, BLOCK, (uint32_t)block, BLOCK };
 
@@ -23,13 +23,14 @@ static uint32_t *console_begin(void) {
     return block + 0x84;
 }
 static void console_end(int frames) {
-    debugf("BENCH end\n");
 #if LAB
     block[0] = 0x454C4142; block[1] = 0x10000; block[2] = 0xFF010003; block[10] = BLOCK; block[11] = get_memory_size(); block[12] = frames;
     disable_interrupts();
     data_cache_hit_writeback(block, BLOCK);
     dma_write_raw_async(block, 0x12800000, BLOCK); dma_wait();
     store(0xB27FFFF4, BLOCK); store(0xB27FFFF0, 0x45454E44);
+#else
+    debugf("BENCH end\n");
 #endif
     while (1) {}
 }
