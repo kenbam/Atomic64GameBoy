@@ -138,7 +138,18 @@ REQUEST_INTERRUPT:
     andi $at, VAL, INTERRUPTS_TIMER | INTERRUPTS_SERIAL
     lbu TMP2, CPU_STATE_GBC(CPUState)
     or $at, $at, TMP2
-    beqz $at, _REQUEST_INTERRUPT_WAKE
+    bnez $at, _REQUEST_INTERRUPT_LATE
+    lbu $at, CPU_STATE_STOP_REASON(CPUState)
+    # local: except in its first cycle asleep. There it looks at the start
+    xori $at, $at, STOP_REASON_HALT
+    bnez $at, _REQUEST_INTERRUPT_WAKE
+    lui $at, %hi(gHaltEnd)
+    lw $at, %lo(gHaltEnd)($at)
+    addi $at, $at, CYCLES_PER_INSTR
+    xor $at, $at, CYCLES_RUN
+    sltiu $at, $at, 1
+    j _REQUEST_INTERRUPT_WAKE
+    add CYCLES_RUN, CYCLES_RUN, $at
 _REQUEST_INTERRUPT_LATE:
     lbu $at, CPU_STATE_STOP_REASON(CPUState)
     xori $at, $at, STOP_REASON_HALT

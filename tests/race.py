@@ -1,11 +1,11 @@
-"""Interrupts that are requested around EI, one cycle later in each case. Like irq.py, and compared in the same way.
+"""Interrupts that are requested around EI and HALT, one cycle later in each case. Like irq.py, and compared in the same way.
 race.py OUT_DIR"""
 import sys, os
 
 SOURCES = [('LYC', 2), ('phase 0', 2), ('phase 2', 2), ('picture', 1), ('timer', 4), ('serial', 8)]
 STEPS = 14
 def cases():
-    for what in ('EI',):
+    for what in 'EI', 'HALT':
         for name, _ in SOURCES:
             for i in range(STEPS): yield f'{name}, {what} {i}'
 
@@ -15,7 +15,7 @@ def rom(color, fast, first={'LYC': 106, 'phase 0': 50, 'phase 2': 101, 'picture'
     c = [0xF3, 0x31, 0xFE, 0xDF]
     for _ in range(fast): c += [0x3E, 0x30, 0xE0, 0x00, 0xAF, 0xE0, 0xFF, 0xE0, 0x0F, 0x3E, 1, 0xE0, 0x4D, 0x10, 0]
     screen = {'LYC': (0x40, 50, 49), 'phase 0': (0x08, 255, 49), 'phase 2': (0x20, 255, 49), 'picture': (0, 255, 143)}
-    for sleep in (0,):
+    for sleep in 0, 1:
         for name, ie in SOURCES:
             for i in range(STEPS):
                 c += [0xF3, 0xAF, 0xE0, 0x07, 0xE0, 0x41, 0x3E, ie, 0xE0, 0xFF]
