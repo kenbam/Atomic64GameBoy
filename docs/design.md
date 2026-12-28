@@ -100,16 +100,17 @@ The time comes from the clock of the cartridge or the N64. Without one the clock
 
 ## Start from our menu
 
-The menu starts one emulator per kind of game: `/menu/emulators/gb.v64` for `.gb` and `gbc.v64` for `.gbc`. It puts the game at cartridge offset `0x200000` and the save into FlashRAM. Our build works under both names without a change in the menu. The core takes the size, the cartridge type and Color support from the game's header at `0x200134`.
+The next version of [Atomic64Menu](https://github.com/kenbam/Atomic64Menu) starts this player as `/menu/emulators/atomic-gb.z64`, one file for `.gb` and `.gbc`. It puts the game at cartridge offset `0x200000` and the save into FlashRAM. The player takes the size, the cartridge type and Color support from the game's header at `0x200134`.
 
-For tests we put the player and one game into a single file, which the menu starts like any N64 program, with a save of its own. As `gb.v64` or `gbc.v64` the player must wait until the menu gives it saves of its own:
+- **Which emulator it is.** The title in the header, 20 bytes at `0x20` of the file, begins with `Atomic64 Game Boy`. The menu goes by the title and not by the name of the file, and checks it again after loading. gb64 has an empty title. The file has to be in the byte order of the N64 (`80 37 12 40`).
+- **Name of the save.** The full file name of the game with `.atomic` behind it: `Game.gb.atomic` or `Game.gbc.atomic`, 128 KB. The type stays in the name because `Game.gb` and `Game.gbc` may lie in one folder. A name like `Game.atomic.sav` would not be ours alone: gb64 would use it for a game called `Game.atomic.gb`. `Game.sav` of gb64 is not touched.
+- **A save that is too large** is refused by the menu and stays as it is. A shorter one is copied first and then filled up with `FF`.
+- **Older saves.** The copies of `Game.gb.atomic` have a folder of their own, apart from those of `Game.sav`.
+- **Setting.** With gb64 on the card as well, **Game Boy emulator** in the settings chooses. With only one of the two, that one starts. Changing it changes no file.
 
-- **Which emulator it is.** The title in the header, 20 bytes at `0x20` of the file, begins with `Atomic64 Game Boy`. The file has to be in the byte order of the N64 (`80 37 12 40`). gb64 has an empty title.
-- **Name of the save.** The full file name of the game with `.atomic` behind it: `Game.gb.atomic` and `Game.gbc.atomic`, next to where `Game.sav` would be, 128 KB. The type stays in the name because `Game.gb` and `Game.gbc` may lie in one folder. A name like `Game.atomic.sav` would not be ours alone: gb64 would use it for a game called `Game.atomic.gb`. `Game.sav` is never opened, renamed or written when this player starts.
-- **Older saves.** The copies need another folder than those of `Game.sav`. The folder comes from the name of the file and the id of the game, so another file name is enough. The name that people see should leave out the endings.
-- **Setting.** Which emulator starts Game Boy games. Changing it changes no file, and each emulator finds its own save again.
+The player itself doesn't know the name of the save. It only sees the FlashRAM and has [its own rule](#saves-and-clock) for what it may write.
 
-A test has to show that a `Game.sav` of gb64 is the same byte for byte after a start, a save in the game and the return to the menu, with the setting changed there and back. The new file must have 128 KB. Older saves must put back a copy of the right emulator only. `.gb`, `.gbc`, the saves folder and more than one player each need a run.
+Not tested on a console yet: a save made in a game that the menu started, the way back to the menu with `RESET`, and older saves of this player. For the console tests, the player and one game are in a single file that starts like any N64 program.
 
 | Button | In the game |
 |---|---|
