@@ -819,6 +819,10 @@ _REMOVE_STOPPING_POINT_END:
     sub $at, TMP2, CPUState
     addi $at, $at, CPU_STATE_STOPPING_POINT_SIZE-CPU_STATE_STOPPING_POINTS
     sw $at, CPU_STATE_NEXT_STOPPING_POINT(CPUState)
+    # local: the next one counts from now on. It would come too early if the one that is gone was due first
+    add $at, $at, CPUState
+    lw CycleTo, CPU_STATE_STOPPING_POINTS($at)
+    srl CycleTo, CycleTo, 8
 _REMOVE_STOPPING_POINT_ZERO_LOOP:
     beq TMP2, TMP3, _REMOVE_STOPPING_POINT_EXIT
     addi TMP2, TMP2, -CPU_STATE_STOPPING_POINT_SIZE 
