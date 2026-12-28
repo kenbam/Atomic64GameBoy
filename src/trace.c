@@ -29,7 +29,7 @@ int main(void) {
     picture_init();
 #endif
     uint32_t n = 0, sum = 0; int f = 0; uint32_t end = 144 * 114;
-    gb_pad(&mem, pad(0));
+    gb_pad(&cpu, &mem, pad(0));
     while (n < LAST) {
         cpu_t was = cpu; uint32_t before = gInstructions; int ly = REG(&mem, 0xFF44);
         cpu_run(&cpu, &mem, 1, 0);
@@ -49,7 +49,7 @@ int main(void) {
             if (n % EVERY == 0) debugf("S %lu %08lx\n", n, sum);
 #endif
         }
-        if (cpu.unscaled >= end) { gb_pad(&mem, pad(++f)); end += GB_FRAME; }
+        if (cpu.unscaled >= end) { gb_pad(&cpu, &mem, pad(++f)); end += GB_FRAME; }
         cpu_wrap(&cpu);
     }
     debugf("TRACE end BENCH\n");

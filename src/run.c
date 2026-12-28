@@ -13,7 +13,7 @@ void run_start(screen_t mode) {
 void run_frame(cpu_t *cpu, mem_t *mem, uint8_t pad, int extra_ms) {
     uint32_t begin = TICKS_READ(); while (speaker_left() > AHEAD) if (speaker_left() > AHEAD + IDLE) battery_idle();
     gRun.left = speaker_left(); gPictureSkip = gRun.left < LOW; uint32_t start = TICKS_READ();
-    gb_pad(mem, pad); for (left += GB_FRAME; left > 0; cpu_wrap(cpu)) left -= cpu_run(cpu, mem, left, 0);       // Returns early when the LCD goes off
+    gb_pad(cpu, mem, pad); for (left += GB_FRAME; left > 0; cpu_wrap(cpu)) left -= cpu_run(cpu, mem, left, 0);       // Returns early when the LCD goes off
     if (extra_ms) wait_ms(extra_ms);
     uint32_t ran = TICKS_READ(); battery_frame(mem, cpu->unscaled);
     uint32_t saved = TICKS_READ(); gRun.sound = speaker_room(); gRun.samples = sound_mix(&gSound, cpu->unscaled * 2, gRun.sound);

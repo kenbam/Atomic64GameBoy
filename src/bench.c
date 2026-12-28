@@ -15,7 +15,7 @@ int main(void) {
     uint64_t all = 0, ran = 0; uint32_t worst = 0, last = 0; int left = 0;
     left = 144 * 114 - cpu_run(&cpu, &mem, 144 * 114, 0);  // Frames end at line 144, as in the other bench
     for (int f = 0; f < 2400; f++) {
-        gb_pad(&mem, pad(f)); gInstructions = 0;
+        gb_pad(&cpu, &mem, pad(f)); gInstructions = 0;
         disable_interrupts(); uint32_t t = TICKS_READ();
         left += GB_FRAME; left -= cpu_run(&cpu, &mem, left, 0);
         last = TICKS_READ() - t; enable_interrupts();

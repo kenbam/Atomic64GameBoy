@@ -240,8 +240,17 @@ _GB_WRITE_REG_JOYP_NEXT:
     ori $at, $at, 0xF0
     and VAL, VAL, $at # mask some bits low
 _GB_WRITE_REG_JOYP_FINISH:
+    read_register_direct $at, REG_JOYP
+    write_register_direct VAL, REG_JOYP
+    # local: a line that falls asks for an interrupt
+    nor TMP2, VAL, $zero
+    and $at, $at, TMP2
+    andi $at, $at, 0xF
+    bnez $at, REQUEST_INTERRUPT
+    li VAL, INTERRUPT_JOYPAD
     jr $ra
-    write_register_direct VAL, REG_JOYP 
+    nop
+
 
 _GB_WRITE_REG_SERIAL:
     addi $sp, $sp, -8

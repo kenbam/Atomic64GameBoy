@@ -23,7 +23,7 @@ int main(void) {
 #if COUNT == 2
         if (f == 1800) memset(gProfile, 0, sizeof gProfile);
 #endif
-        gb_pad(&mem, pad(f)); gInstructions = 0;
+        gb_pad(&cpu, &mem, pad(f)); gInstructions = 0;
         disable_interrupts(); uint32_t t = TICKS_READ();
         left += GB_FRAME; left -= cpu_run(&cpu, &mem, left, 0);
         t = TICKS_READ() - t; enable_interrupts();

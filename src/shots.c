@@ -25,7 +25,7 @@ int main(void) {
     picture_init();
     uint64_t all = 0; uint32_t worst = 0, busy = 0, n = 0; int left = 144 * 114;
     for (int f = 0; f < LAST; f++) {
-        gb_pad(&mem, pad(f));
+        gb_pad(&cpu, &mem, pad(f));
         uint32_t t = TICKS_READ(), was = gPictureWait;
         left -= cpu_run(&cpu, &mem, left, 0); left += GB_FRAME;
         t = TICKS_READ() - t; cpu_wrap(&cpu);

@@ -52,4 +52,4 @@ bool cart_insert(mem_t *m, const uint8_t *rom, size_t size);
 void clock_run(mem_t *m, uint32_t now);                // Brings the clock up to date, now is cpu.unscaled
 void clock_add(mem_t *m, uint64_t seconds);
 int gb_start(cpu_t *cpu, mem_t *m, const uint8_t *rom, size_t size);
-void gb_pad(mem_t *m, uint8_t pressed);
+void gb_pad(cpu_t *cpu, mem_t *m, uint8_t pressed);
