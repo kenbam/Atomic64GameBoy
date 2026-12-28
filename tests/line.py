@@ -22,16 +22,18 @@ def fill(to, size, source=None):
 OFF = [0xF0, 0x44, 0xFE, 144, 0x20, 0xFA, 0xAF, 0xE0, 0x40]
 
 START = [0xF3, 0x31, 0xFE, 0xFF] + OFF
-READS = ((0x44, 0), (0x41, 0), (0x0F, 0x08), (0x0F, 0x20))      # Register, and STAT, which says what asks for an interrupt
+# Program, STAT, which says what asks for an interrupt, and LYC
+READS = [(bytes((0xF0, reg, 0xC9)), stat, 255) for reg, stat in ((0x44, 0), (0x41, 0), (0x0F, 0x08), (0x0F, 0x20))]
+def stat_writes(line): return [(bytes((0xAF, 0xE0, 0x41, 0xF0, 0x0F, 0xC9)), stat, lyc) for stat, lyc in ((0, 255), (0, line + 1), (0x20, 255), (0x40, line + 1))]     # Writes 0 to STAT, reads the requests
 SLED = 0x3000
 
-def time(color, double, line, scroll=0):
+def time(color, double, line, scroll=0, reads=READS):
     data = bytearray(0x8000); code = START + (fast() if double else []) + [0x3E, scroll, 0xE0, 0x43, 0xAF, 0xE0, 0x42, 0xE0, 0xFF, 0xE0, 0x80]
     code += fill(0x8000, 0x2000) + fill(0xFE00, 0xA0) + [0x11, 0x00, 0xC0]       # DE: results. FF80: the delay
     loops = line * 114 * (2 if double else 1) // 7 + 1
-    for i, (reg, stat) in enumerate(READS):
+    for i, (_, stat, lyc) in enumerate(reads):
         again = len(code); after = 0x150 + again + 41
-        code += [0xAF, 0xE0, 0x40, 0x3E, stat, 0xE0, 0x41, 0x3E, 255, 0xE0, 0x45, 0x01, after & 255, after >> 8, 0xC5, 0x0E, reg]
+        code += [0xAF, 0xE0, 0x40, 0x3E, stat, 0xE0, 0x41, 0x3E, lyc, 0xE0, 0x45, 0x01, after & 255, after >> 8, 0xC5, 0x0E, 0]
         code += [0x21, loops & 255, loops >> 8, 0x3E, 0x91, 0xE0, 0x40, 0x2B, 0x7C, 0xB5, 0x20, 0xFB]
         code += [0xAF, 0xE0, 0x0F, 0xF0, 0x80, 0x2F, 0x6F, 0x26, (SLED >> 8) + i * 2, 0xE9]
         while len(code) - again < 41: code.append(0)
@@ -39,7 +41,7 @@ def time(color, double, line, scroll=0):
     code += [0xAF, 0xE0, 0x40, 0xE0, 0x43] + fill(0x8000, RESULTS, 0xC000)
     at = 0x1000; data[at:at + 18 * 32] = bytes((i // 32 * 20 + i % 32) & 63 for i in range(18 * 32))
     code += fill(0x9800, 18 * 32, at) + colors() + [0x3E, 0x91, 0xE0, 0x40, 0x18, 0xFE]
-    for i, (reg, _) in enumerate(READS): data[SLED + i * 512 + DELAY:SLED + i * 512 + DELAY + 3] = bytes((0xF0, reg, 0xC9))
+    for i, (program, _, _) in enumerate(reads): data[SLED + i * 512 + DELAY:SLED + i * 512 + DELAY + len(program)] = program
     data[0x150:0x150 + len(code)] = bytes(code); assert len(code) < 0xE00
     return header(data, color)
 
@@ -82,6 +84,7 @@ if __name__ == '__main__':
     for kind, color, double in (('', 0, 0), ('-color', 1, 0), ('-fast', 1, 1)):
         open(os.path.join(sys.argv[1], f'line-taken{kind}.gb' + 'c' * color), 'wb').write(taken(color, double))
         for line in (0, 142, 151, 153): open(os.path.join(sys.argv[1], f'line-time{kind}-{line}.gb' + 'c' * color), 'wb').write(time(color, double, line))
+        for line in (2, 142, 151): open(os.path.join(sys.argv[1], f'line-stat{kind}-{line}.gb' + 'c' * color), 'wb').write(time(color, double, line, 0, stat_writes(line)))
         for scroll in range(1, 8): open(os.path.join(sys.argv[1], f'line-time{kind}-scroll{scroll}.gb' + 'c' * color), 'wb').write(time(color, double, 2, scroll))
         if not double:
             for i, (r, v, o) in enumerate(WRITES): open(os.path.join(sys.argv[1], f'line-write{kind}-{i}.gb' + 'c' * color), 'wb').write(write(color, r, v, o))

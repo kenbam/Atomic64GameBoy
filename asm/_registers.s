@@ -465,6 +465,33 @@ _GB_WRITE_REG_LCDC_STATUS:
     or $at, $at, $v0
     bnez $at, _GB_WRITE_REG_LCDC_STATUS_KEEP
     ori Param0, Param0, REG_LCDC_H_BLANK_INT | REG_LCDC_V_BLANK_INT | REG_LCDC_LYC_INT
+
+    # the write counts at its end, and by then the phase may have changed: phase 0 or a new line may have begun
+    lw $v1, CPU_STATE_NEXT_STOPPING_POINT(CPUState)
+    add $v1, $v1, CPUState
+_GB_WRITE_REG_LCDC_STATUS_NEXT:
+    addi $at, CPUState, CPU_STATE_STOPPING_POINT_SIZE * CPU_STATE_STOPPING_POINT_MAX_COUNT
+    beq $v1, $at, _GB_WRITE_REG_LCDC_STATUS_QUIRK
+    lw TMP2, CPU_STATE_STOPPING_POINTS($v1)
+    srl $at, TMP2, 8
+    sltu $at, $at, CYCLES_RUN
+    beqz $at, _GB_WRITE_REG_LCDC_STATUS_QUIRK
+    andi TMP2, TMP2, 0xFF
+    addi $v1, $v1, CPU_STATE_STOPPING_POINT_SIZE
+    xori $at, TMP2, CPU_STOPPING_POINT_TYPE_SCREEN_0
+    bnez $at, _GB_WRITE_REG_LCDC_STATUS_LINE
+    xori $at, TMP2, CPU_STOPPING_POINT_TYPE_SCREEN_2
+    j _GB_WRITE_REG_LCDC_STATUS_QUIRK
+    andi Param0, Param0, 0xFF ^ REG_LCDC_STATUS_MODE
+_GB_WRITE_REG_LCDC_STATUS_LINE:
+    bnez $at, _GB_WRITE_REG_LCDC_STATUS_NEXT
+    andi $at, Param0, REG_LCDC_OAM_INT # then the line has asked already
+    bnez $at, _GB_WRITE_REG_LCDC_STATUS_QUIRK
+    nop
+    andi Param0, Param0, 0xFF ^ REG_LCDC_STATUS_MODE
+    ori Param0, Param0, REG_LCDC_STATUS_MODE_2
+    addi TMP3, TMP3, 1
+_GB_WRITE_REG_LCDC_STATUS_QUIRK:
     andi $at, Param0, REG_LCDC_OAM_INT # was off as the line is low, or doesn't count now
     jal CHECK_LCDC_STAT_FLAG
     xor Param0, Param0, $at
