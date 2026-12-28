@@ -40,9 +40,9 @@ GB_HALT:
     li $at, STOP_REASON_HALT
     jal CHECK_FOR_HALT_BUG
     sb $at, CPU_STATE_STOP_REASON(CPUState)
-    nop
+    lui $at, %hi(gHaltEnd) # local
     j GB_SIMULATE_HALTED
-    nop
+    sw CYCLES_RUN, %lo(gHaltEnd)($at)
 GB_LD_HL_A:
     addi CYCLES_RUN, CYCLES_RUN, CYCLES_PER_INSTR # update cycles run
     sll ADDR, GB_H, 8 # load upper address

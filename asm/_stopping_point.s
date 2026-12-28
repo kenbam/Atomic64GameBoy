@@ -133,7 +133,22 @@ REQUEST_INTERRUPT:
     read_register_direct $at, REG_INTERRUPTS_ENABLED
     and $at, $at, VAL
     beqz $at, _REQUEST_INTERRUPT_FINISH
-    nop
+    # local: asleep, a Game Boy looks in the middle of a cycle. The timer, the serial port and phase 2 ask at its start,
+    # so it wakes at its end. A Color looks at the start, and always wakes a cycle later
+    andi $at, VAL, INTERRUPTS_TIMER | INTERRUPTS_SERIAL
+    lbu TMP2, CPU_STATE_GBC(CPUState)
+    or $at, $at, TMP2
+    beqz $at, _REQUEST_INTERRUPT_WAKE
+_REQUEST_INTERRUPT_LATE:
+    lbu $at, CPU_STATE_STOP_REASON(CPUState)
+    xori $at, $at, STOP_REASON_HALT
+    bnez $at, _REQUEST_INTERRUPT_WAKE
+    lui $at, %hi(gHaltEnd)
+    lw $at, %lo(gHaltEnd)($at)
+    xor $at, $at, CYCLES_RUN
+    sltu $at, $zero, $at # not if it came during HALT itself
+    add CYCLES_RUN, CYCLES_RUN, $at
+_REQUEST_INTERRUPT_WAKE:
     sb $zero, CPU_STATE_STOP_REASON(CPUState)
     sll TMP2, CYCLES_RUN, 8
     j QUEUE_STOPPING_POINT 
@@ -565,7 +580,14 @@ _HANDLE_DEQUEUE_INTERRUPT_SAVE:
     
     addi GB_SP, GB_SP, -2 # reserve space in stack
     andi GB_SP, GB_SP, 0xFFFF
-    move VAL, GB_PC # set current PC to be saved
+    # local: with an interrupt waiting at the end of HALT, the CPU comes back to HALT
+    lui $at, %hi(gHaltEnd)
+    lw $at, %lo(gHaltEnd)($at)
+    addi $at, $at, CYCLES_PER_INSTR * 5
+    xor $at, $at, CYCLES_RUN
+    sltiu $at, $at, 1
+    sub VAL, GB_PC, $at # set current PC to be saved
+    andi VAL, VAL, 0xFFFF
     jal SET_GB_PC
     move Param0, ADDR # set the new PC
     jal GB_DO_WRITE_16_CALL

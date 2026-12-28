@@ -6,6 +6,7 @@
 extern char GB_DO_READ_NOP[], GB_DO_WRITE_NOP[], GB_DO_READ_FF[], GB_DO_WRITE_FF[], GB_WRITE_ROM_BANK[];
 uint32_t gInstructions;
 uint32_t gStatReads;
+uint32_t gHaltEnd = ~0u; // The cycle after the last HALT
 #if COUNT == 2
 uint32_t gProfile[0x10001];
 #endif
@@ -63,7 +64,7 @@ void debugInfo(char *text) {}
 void cpu_reset(cpu_t *cpu) {
     memset(cpu, 0, sizeof *cpu);
     cpu->next_timer = cpu->next_screen = cpu->next_interrupt = ~0u;
-    cpu->next_event = sizeof cpu->events;
+    cpu->next_event = sizeof cpu->events; gHaltEnd = ~0u;
 }
 void cpu_event(cpu_t *cpu, uint32_t cycle, int type) {
     uint32_t event = cycle << 8 | type; int i = cpu->next_event / 4 - 1;
@@ -74,7 +75,7 @@ void cpu_event(cpu_t *cpu, uint32_t cycle, int type) {
 void cpu_wrap(cpu_t *cpu) {
     const uint32_t part = 0x800000;
     if (cpu->cycles < part) return;
-    cpu->cycles -= part;
+    cpu->cycles -= part; gHaltEnd -= part;
     if (cpu->next_timer != ~0u) cpu->next_timer -= part;
     for (int i = cpu->next_event / 4; i < 16; i++) cpu->events[i] -= part << 8;
 }
