@@ -81,7 +81,7 @@ def write(color, reg, value, old):
 if __name__ == '__main__':
     for kind, color, double in (('', 0, 0), ('-color', 1, 0), ('-fast', 1, 1)):
         open(os.path.join(sys.argv[1], f'line-taken{kind}.gb' + 'c' * color), 'wb').write(taken(color, double))
-        for line in (0, 142, 151): open(os.path.join(sys.argv[1], f'line-time{kind}-{line}.gb' + 'c' * color), 'wb').write(time(color, double, line))
+        for line in (0, 142, 151, 153): open(os.path.join(sys.argv[1], f'line-time{kind}-{line}.gb' + 'c' * color), 'wb').write(time(color, double, line))
         for scroll in range(1, 8): open(os.path.join(sys.argv[1], f'line-time{kind}-scroll{scroll}.gb' + 'c' * color), 'wb').write(time(color, double, 2, scroll))
         if not double:
             for i, (r, v, o) in enumerate(WRITES): open(os.path.join(sys.argv[1], f'line-write{kind}-{i}.gb' + 'c' * color), 'wb').write(write(color, r, v, o))
