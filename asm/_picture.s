@@ -1,54 +1,31 @@
 # local file, ours: what src/picture.c needs from the CPU
 
-########################
-# Calls the C function in $at with Memory as its argument and keeps every register
-########################
-CALL_PICTURE:
-    addi $sp, $sp, -104
-    sw $v0, 32($sp)
-    sw $v1, 36($sp)
-    sw $a0, 40($sp)
-    sw $a1, 44($sp)
-    sw $a2, 48($sp)
-    sw $a3, 52($sp)
-    sw $t0, 56($sp)
-    sw $t1, 60($sp)
-    sw $t2, 64($sp)
-    sw $t3, 68($sp)
-    sw $t4, 72($sp)
-    sw $t5, 76($sp)
-    sw $t6, 80($sp)
-    sw $t7, 84($sp)
-    sw $t8, 88($sp)
-    sw $t9, 92($sp)
-    sw $ra, 96($sp)
-    jalr $ra, $at
-    move $a0, Memory
-    lw $v0, 32($sp)
-    lw $v1, 36($sp)
-    lw $a0, 40($sp)
-    lw $a1, 44($sp)
-    lw $a2, 48($sp)
-    lw $a3, 52($sp)
-    lw $t0, 56($sp)
-    lw $t1, 60($sp)
-    lw $t2, 64($sp)
-    lw $t3, 68($sp)
-    lw $t4, 72($sp)
-    lw $t5, 76($sp)
-    lw $t6, 80($sp)
-    lw $t7, 84($sp)
-    lw $t8, 88($sp)
-    lw $t9, 92($sp)
-    lw $ra, 96($sp)
-    jr $ra
-    addi $sp, $sp, 104
+.ifndef EARLY_CYCLES
+.equ EARLY_CYCLES, 13
+.endif
+    .data
+    .align 2
+gLineStart: .word 0
+    .text
 
 ########################
 # Keeps the picture registers of line TMP3 and guards video RAM until the line is drawn
 # Stomps on $at, TMP2
 ########################
 RECORD_LINE:
+    lui $at, %hi(gLinesRecorded + 8) # sprites changed, also in the middle of a picture
+    lw $at, %lo(gLinesRecorded + 8)($at)
+    beqz $at, _RECORD_LINE_START
+    addi $sp, $sp, -8
+    sw $ra, 0($sp)
+    la $at, picture_sprites
+    jal CALL_C
+    nop
+    lw $ra, 0($sp)
+_RECORD_LINE_START:
+    addi $sp, $sp, 8
+    lui $at, %hi(gLineStart)
+    sw TMP4, %lo(gLineStart)($at)
     sll $at, TMP3, 4
     la TMP2, gLines
     addu TMP2, TMP2, $at
@@ -89,36 +66,100 @@ _RECORD_LINE_NO_WINDOW:
     bnez TMP3, _RECORD_LINE_LATER
     nop
     sw $zero, 4(TMP2) # gLinesSent. A new picture, also after the LCD was off
-    lw $v1, 8(TMP2) # sprites changed
-    bnez $v1, _RECORD_LINE_SPRITES
-    nop
 _RECORD_LINE_LATER:
-    andi $at, $at, 7
-    beqz $at, _RECORD_LINE_SEND # eight lines at once
-    nop
     jr $ra
     nop
-_RECORD_LINE_SPRITES:
-    la $at, picture_sprites
-    j CALL_PICTURE
-    nop
-_RECORD_LINE_SEND:
+########################
+# At the end of a line: eight lines go to the RSP at once
+########################
+SEND_LINES:
+    la TMP2, gLinesRecorded
+    lw $at, 0(TMP2)
+    lw TMP2, 4(TMP2) # gLinesSent
+    beq $at, TMP2, _SEND_LINES_NONE
+    andi $at, $at, 7
+    bnez $at, _SEND_LINES_NONE
     la $at, picture_send
-    j CALL_PICTURE
+    j CALL_C
+    nop
+_SEND_LINES_NONE:
+    jr $ra
     nop
 
 ########################
-# First write to video RAM after a line: that line has to be drawn before
+# A new scroll value counts from the next tile on. We draw lines with one value, so it is the one that most of the
+# line has: the new one if it comes in the first third. The lowest three bits of SCX are taken at the start,
+# so with a smaller value in them the later tiles are one to the left
+########################
+_GB_WRITE_SCROLL:
+    read_register_direct $at, REG_LCDC_STATUS
+    andi $at, $at, REG_LCDC_STATUS_MODE
+    xori $at, $at, 3
+    bnez $at, _GB_WRITE_REGISTER
+    lui $at, %hi(gLineStart)
+    lw $at, %lo(gLineStart)($at)
+    sub $at, CYCLES_RUN, $at
+    read_register_direct TMP2, REG_KEY1
+    srl TMP2, TMP2, 7
+    srlv $at, $at, TMP2
+    slti $at, $at, EARLY_CYCLES
+    beqz $at, _GB_WRITE_REGISTER
+    read_register_direct TMP2, REG_LY
+    lui $at, %hi(gLinesState + 4)
+    lw $at, %lo(gLinesState + 4)($at)
+    slt $at, TMP2, $at
+    bnez $at, _GB_WRITE_REGISTER # the RSP has it already
+    sll TMP2, TMP2, 4
+    la $at, gLines
+    addu TMP2, TMP2, $at
+    andi $at, ADDR, 1
+    beqz $at, _GB_WRITE_REGISTER # SCY
+    sb VAL, 2(TMP2)
+    # that was SCX, so SCY needs its old value again
+    read_register_direct $at, REG_SCY
+    sb $at, 2(TMP2)
+    lbu $at, 3(TMP2)
+    andi $at, $at, 7
+    sub TMP3, VAL, $at
+    andi TMP3, TMP3, 0xF8
+    or $at, $at, TMP3
+    j _GB_WRITE_REGISTER
+    sb $at, 3(TMP2)
+
+########################
+# First write to video RAM after a line: the RSP gets that line first, without waiting for it
 ########################
 WRITE_VRAM_GUARDED:
     addi $sp, $sp, -8
     sw $ra, 0($sp)
     la $at, picture_finish
-    jal CALL_PICTURE
+    jal CALL_C
     nop
     lw $ra, 0($sp)
     j GB_DO_WRITE_CALL
     addi $sp, $sp, 8
+
+########################
+# Writes until the next line. The RSP draws from a copy, gVramMarks says which 16 bytes of it are old
+# Behind the marks of a bank, one byte for each 32 of them says whether to look at all
+# Stomps on $at, TMP2, ADDR
+########################
+.global WRITE_VRAM_MARKED
+WRITE_VRAM_MARKED:
+    lw $at, (MEMORY_ADDR_TABLE + 4 * 8)(Memory)
+    andi TMP2, ADDR, 0x1FFF
+    addu $at, $at, TMP2
+    sb VAL, 0($at)
+    lui $at, %hi(gVramMarks)
+    lw $at, %lo(gVramMarks)($at)
+    srl TMP2, TMP2, 4
+    addu ADDR, $at, TMP2
+    srl TMP2, TMP2, 5
+    addu $at, $at, TMP2
+    li TMP2, 1
+    sb TMP2, 0(ADDR)
+    jr $ra
+    sb TMP2, 0x200($at)
 
 ########################
 # The same for the block copy of the Color, which writes without the table
@@ -129,7 +170,7 @@ BLOCK_COPY_GUARD:
     bne $at, TMP2, _BLOCK_COPY_GUARD_NONE
     nop
     la $at, picture_finish
-    j CALL_PICTURE
+    j CALL_C
     nop
 _BLOCK_COPY_GUARD_NONE:
     jr $ra
@@ -141,6 +182,7 @@ _BLOCK_COPY_GUARD_NONE:
 WRITE_SPRITE:
     la TMP2, gLinesRecorded
     sw TMP2, 8(TMP2) # sprites changed
+    sw TMP2, 16(TMP2) # and need a new copy
     lw $at, 0(TMP2)
     lw TMP2, 4(TMP2) # gLinesSent
     beq $at, TMP2, _GB_BASIC_REGISTER_WRITE
@@ -148,7 +190,7 @@ WRITE_SPRITE:
     addi $sp, $sp, -8
     sw $ra, 0($sp)
     la $at, picture_send
-    jal CALL_PICTURE
+    jal CALL_C
     nop
     lw $ra, 0($sp)
     j _GB_BASIC_REGISTER_WRITE

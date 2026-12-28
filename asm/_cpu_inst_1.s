@@ -5,7 +5,7 @@ GB_STOP:
     addi GB_PC, GB_PC, 1
     jal CHECK_FOR_SPEED_SWITCH
     addi PC_MEM_POINTER, PC_MEM_POINTER, 1
-    bnez $v0, DECODE_NEXT
+    bnez $v0, GB_SPEED_PAUSE # local
     addi $at, $zero, STOP_REASON_STOP
     j GB_SIMULATE_HALTED # exit early
     sb $at, CPU_STATE_STOP_REASON(CPUState)

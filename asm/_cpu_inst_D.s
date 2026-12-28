@@ -22,8 +22,9 @@ GB_JP_NC:
     jal GB_JP
     nop
 GB_ERROR_0:
-    j OPEN_DEBUGGER # exit early
-    li TMP2, 0
+    addi $at, $zero, STOP_REASON_ERROR
+    j GB_BREAK_LOOP # exit early
+    sb $at, CPU_STATE_STOP_REASON(CPUState)
 GB_CALL_NC:
     andi $at, GB_F, C_FLAG
     bne $at, $zero, _SKIP_JP # if Z_FLAG != 0 skip the call

@@ -27,14 +27,8 @@ _READ_LCD_NOW_SEARCH: # the timer or the end of the run may come before the scre
     bnez $at, _READ_LCD_NOW_SCREEN
     xori $at, TMP2, CPU_STOPPING_POINT_TYPE_SCREEN_FINAL_LINE
     bnez $at, _READ_LCD_NOW_SEARCH
-_READ_LCD_NOW_SCREEN:
-    li $at, CPU_STOPPING_POINT_TYPE_SCREEN_2
-    bne TMP2, $at, _READ_LCD_NOW_KNOWN
-    lw $at, (CPU_STATE_STOPPING_POINTS - CPU_STATE_STOPPING_POINT_SIZE)($v0)
-    srl $at, $at, 8 # lines 0 to 143 show in LY a cycle later than those of VBlank
-    beq $at, CYCLES_RUN, _READ_LCD_NOW_PLAIN
-_READ_LCD_NOW_KNOWN:
     nop
+_READ_LCD_NOW_SCREEN:
     read_register_direct $v0, REG_LY
     read_register_direct $v1, REG_LCDC_STATUS
     li $at, CPU_STOPPING_POINT_TYPE_SCREEN_FINAL_LINE

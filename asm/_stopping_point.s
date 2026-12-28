@@ -240,7 +240,7 @@ DEQUEUE_STOPPING_POINT:
 DEQUEUE_STOPPING_POINT_J_TABLE: 
     .word HANDLE_DEQUEUE_EXIT, ENTER_MODE_0, ENTER_MODE_1, ENTER_MODE_2, ENTER_MODE_3
     .word HANDLE_DEQUEUE_TIMER_RESET, HANDLE_DEQUEUE_INTERRUPT, HANDLE_DEQUEUE_EXIT
-    .word HANDLE_DMA_DEQUEUE, HANDLE_DEBUGGER_DEQUEUE, HANDLE_SERIAL_FINISH
+    .word HANDLE_DMA_DEQUEUE, HANDLE_PAUSE_DEQUEUE, HANDLE_SERIAL_FINISH
     .word ENTER_LAST_LINE
 DEQUEUE_STOPPING_POINT_J_TABLE_END: 
 .text
@@ -261,6 +261,10 @@ DEQUEUE_STOPPING_POINT_J_TABLE_END:
 # 1140
 
 ENTER_MODE_0:
+.if PICTURE
+    jal SEND_LINES # local
+    nop
+.endif
 .if 0 # local: there is no picture task to wait for
     # check if ppu is rendering
     lw $at, ST_FLAGS($fp)
@@ -295,19 +299,16 @@ _ENTER_MODE_0_SKIP_DMA:
     read_register_direct Param0, REG_LCDC_STATUS
     andi Param0, Param0, %lo(~REG_LCDC_STATUS_MODE)
 
-    read_register_direct $at, REG_KEY1
-    andi $at, $at, REG_KEY1_CURRENT_SPEED
-    beqz $at, _QUEUE_NEXT_MODE_0
     li TMP2, REG_LCDC_STATUS_MODE_0_CYCLES
 .if PICTURE # local: phase 3 took this from it
     lui $at, %hi(gPhase3Extra)
     lw $at, %lo(gPhase3Extra)($at)
     sub TMP2, TMP2, $at
+.endif
     read_register_direct $at, REG_KEY1
     andi $at, $at, REG_KEY1_CURRENT_SPEED
     beqz $at, _QUEUE_NEXT_MODE_0
     nop
-.endif
     # in double speed mode screen events take double the number of cycles
     sll TMP2, TMP2, 1 
 _QUEUE_NEXT_MODE_0:
@@ -462,19 +463,16 @@ ENTER_MODE_3:
     read_register_direct Param0, REG_LCDC_STATUS
     andi Param0, Param0, %lo(~REG_LCDC_STATUS_MODE)
     addi Param0, Param0, 3
-    read_register_direct $at, REG_KEY1
-    andi $at, $at, REG_KEY1_CURRENT_SPEED
-    beqz $at, _QUEUE_NEXT_MODE_3
     li TMP2, REG_LCDC_STATUS_MODE_3_CYCLES
 .if PICTURE # local: sprites and scrolling make it longer
     lui $at, %hi(gPhase3Extra)
     lw $at, %lo(gPhase3Extra)($at)
     add TMP2, TMP2, $at
+.endif
     read_register_direct $at, REG_KEY1
     andi $at, $at, REG_KEY1_CURRENT_SPEED
     beqz $at, _QUEUE_NEXT_MODE_3
     nop
-.endif
     sll TMP2, TMP2, 1
 _QUEUE_NEXT_MODE_3:
     add TMP2, TMP2, TMP4
@@ -613,9 +611,32 @@ _HANDLE_DMA_DEQUEUE_LOOP:
     j _HANDLE_DMA_DEQUEUE_LOOP
     addi Param0, Param0, 1
 
-HANDLE_DEBUGGER_DEQUEUE:
-    j _FINISH_DEQUEUE_INTERRUPT
+# local: the CPU stands still for 32,770 cycles after a change of speed, unless an interrupt waits
+GB_SPEED_PAUSE:
+    read_register_direct $at, REG_INTERRUPTS_REQUESTED
+    read_register_direct TMP2, REG_INTERRUPTS_ENABLED
+    and $at, $at, TMP2
+    andi $at, $at, 0x1F
+    bnez $at, DECODE_NEXT
+    li $at, STOP_REASON_PAUSE
+    sb $at, CPU_STATE_STOP_REASON(CPUState)
+    jal REMOVE_STOPPING_POINT # an interrupt may have ended an earlier pause
+    li Param0, CPU_STOPPING_POINT_TYPE_PAUSE
+    li TMP2, 32770
+    add TMP2, TMP2, CYCLES_RUN
+    sll TMP2, TMP2, 8
+    jal QUEUE_STOPPING_POINT
+    addi TMP2, TMP2, CPU_STOPPING_POINT_TYPE_PAUSE
+    j GB_SIMULATE_HALTED
     nop
+
+HANDLE_PAUSE_DEQUEUE:
+    lbu $at, CPU_STATE_STOP_REASON(CPUState)
+    addi $at, $at, -STOP_REASON_PAUSE
+    bnez $at, _FINISH_DEQUEUE_INTERRUPT
+    nop
+    j _FINISH_DEQUEUE_INTERRUPT
+    sb $zero, CPU_STATE_STOP_REASON(CPUState)
 
 HANDLE_SERIAL_FINISH:
     jal REQUEST_INTERRUPT
@@ -728,8 +749,23 @@ CHECK_FOR_SPEED_SWITCH:
     li $v0, 0
 
 _DO_SPEED_SWITCH:
+    # local: the clock of the sound goes on from where it is
+    addi $sp, $sp, -8
+    sw $ra, 0($sp)
+    jal GB_CALC_UNSCALED_CLOCKS
+    nop
+    sw $v0, 4($sp)
+    read_register_direct TMP2, REG_KEY1
     andi TMP2, TMP2, %lo(~REG_KEY1_PREPARE_SWITCH)
     xori TMP2, TMP2, REG_KEY1_CURRENT_SPEED
+    jal GB_CALC_UNSCALED_CLOCKS
     write_register_direct TMP2, REG_KEY1
+    lw $at, 4($sp)
+    sub $at, $at, $v0
+    lw $v0, CPU_STATE_UNSCALED_CYCLES_RUN(CPUState)
+    add $at, $at, $v0
+    sw $at, CPU_STATE_UNSCALED_CYCLES_RUN(CPUState)
+    lw $ra, 0($sp)
+    addi $sp, $sp, 8
     jr $ra
     li $v0, 1

@@ -42,7 +42,7 @@ int main(void) {
             for (int x = 0; x < 160; x += 2) {
                 if (!mem.color_game) { *t++ = hex[shade(&p.lines[y], q[x]) << 2 | shade(&p.lines[y], q[x + 1])]; continue; }
                 for (int i = x; i < x + 2; i++) {       // Four digits of 15-bit color
-                    int c = q[i] >= 64 ? 0x7FFF : __builtin_bswap16(mem.colors[q[i]]);
+                    int c = p.colors[p.lines[y].palette][q[i]]; c = p.blank ? 0x7FFF : c >> 11 | (c >> 1 & 0x3E0) | (c & 0x3E) << 9;
                     for (int d = 12; d >= 0; d -= 4) *t++ = hex[c >> d & 15];
                 }
             }
@@ -50,9 +50,7 @@ int main(void) {
         }
     }
     debugf("BENCH picture us %lu worst %lu waiting %lu lists %lu\n", (uint32_t)(TICKS_TO_US(all) / n), (uint32_t)TICKS_TO_US(worst), (uint32_t)TICKS_TO_US(busy) / n, gPictureBatches / LAST);
-    uint32_t t = TICKS_READ();
-    for (int i = 0; i < 100; i++) picture_sprites(&mem);
-    debugf("BENCH counting sprites us %lu, STAT read %d\n", (uint32_t)TICKS_TO_US(TICKS_READ() - t) / 100, gStatReads != 0);
+    debugf("BENCH changed blocks per frame %lu, full %lu times\n", gPictureBlocks / LAST, gPictureFull);
     debugf("BENCH rsp us %lu\n", (uint32_t)TICKS_TO_US(picture_time(&mem)));
     while (1) {}
 }

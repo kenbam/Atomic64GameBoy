@@ -56,9 +56,9 @@ registerWriteTable:
     .word _GB_SET_SOUND_REGISTER    # REG_NR44
 
     # FF24
-    .word _GB_BASIC_AUDIO_REGISTER  # REG_NR50
-    .word _GB_BASIC_AUDIO_REGISTER  # REG_NR51
-    .word _GB_SOUND_ENABLED         # REG_NR52
+    .word _GB_SET_SOUND_REGISTER  # REG_NR50
+    .word _GB_SET_SOUND_REGISTER  # REG_NR51
+    .word _GB_SET_SOUND_REGISTER     # REG_NR52
     .word GB_DO_WRITE_NOP
 
     # FF28
@@ -74,34 +74,34 @@ registerWriteTable:
     .word GB_DO_WRITE_NOP
 
     # FF30
-    .word _GB_WRITE_REGISTER        # Wave Pattern RAM
-    .word _GB_WRITE_REGISTER
-    .word _GB_WRITE_REGISTER
-    .word _GB_WRITE_REGISTER
+    .word _GB_SET_SOUND_REGISTER        # Wave Pattern RAM
+    .word _GB_SET_SOUND_REGISTER
+    .word _GB_SET_SOUND_REGISTER
+    .word _GB_SET_SOUND_REGISTER
 
     # FF34
-    .word _GB_WRITE_REGISTER
-    .word _GB_WRITE_REGISTER
-    .word _GB_WRITE_REGISTER
-    .word _GB_WRITE_REGISTER
+    .word _GB_SET_SOUND_REGISTER
+    .word _GB_SET_SOUND_REGISTER
+    .word _GB_SET_SOUND_REGISTER
+    .word _GB_SET_SOUND_REGISTER
 
     # FF38
-    .word _GB_WRITE_REGISTER
-    .word _GB_WRITE_REGISTER
-    .word _GB_WRITE_REGISTER
-    .word _GB_WRITE_REGISTER
+    .word _GB_SET_SOUND_REGISTER
+    .word _GB_SET_SOUND_REGISTER
+    .word _GB_SET_SOUND_REGISTER
+    .word _GB_SET_SOUND_REGISTER
 
     # FF3C
-    .word _GB_WRITE_REGISTER
-    .word _GB_WRITE_REGISTER
-    .word _GB_WRITE_REGISTER
-    .word _GB_WRITE_REGISTER
+    .word _GB_SET_SOUND_REGISTER
+    .word _GB_SET_SOUND_REGISTER
+    .word _GB_SET_SOUND_REGISTER
+    .word _GB_SET_SOUND_REGISTER
 
     # FF40
     .word _GB_WRITE_REG_LCDC        # REG_LCDC
     .word _GB_WRITE_REG_LCDC_STATUS # REG_LCDC_STATUS
-    .word _GB_WRITE_REGISTER        # REG_SCY
-    .word _GB_WRITE_REGISTER        # REG_SCX
+    .word _GB_WRITE_SCROLL          # REG_SCY
+    .word _GB_WRITE_SCROLL          # REG_SCX
 
     # FF44
     .word GB_DO_WRITE_NOP           # REG_LY
@@ -208,6 +208,12 @@ _GB_WRITE_REGISTER:
     sb VAL, 0(ADDR)
 
 
+.if !PICTURE
+_GB_WRITE_SCROLL:
+    j _GB_WRITE_REGISTER
+    nop
+.endif
+
 _GB_WRITE_INTERRUPTS_ENABLED:
     addi $sp, $sp, -8
     sw $ra, 0($sp)
@@ -279,6 +285,8 @@ _GB_WRITE_REG_SERIAL_END:
 _GB_WRITE_REG_DIV:
     addi $sp, $sp, -8
     sw $ra, 0($sp)
+    jal _GB_SET_SOUND_REGISTER # local: DIV is the clock of the envelopes
+    nop
 
     # ensure tima value is accurate before changing 
     # the div register
@@ -335,98 +343,8 @@ _GB_WRITE_REG_INT_REQ:
 
 ############################
 
-_GB_BASIC_AUDIO_REGISTER:
-    addi $sp, $sp, -16
-    sw $ra, 0($sp)
-    sw ADDR, 4($sp)
-    jal _GB_SYNC_AUDIO
-    sw VAL, 8($sp)
-
-    lw $ra, 0($sp)
-    lw ADDR, 4($sp)
-    lw VAL, 8($sp)
-
-    j _GB_BASIC_REGISTER_WRITE
-    addi $sp, $sp, 16
-
-_GB_SET_SOUND_REGISTER:
-    save_state_on_stack
-
-    jal GB_CALC_UNSCALED_CLOCKS
-    nop
-
-    move $a0, Memory
-    move $a1, $v0
-    move $a2, ADDR
-    move $a3, VAL
-    call_c_fn setSoundRegister, 4
-
-    restore_state_from_stack
-
-    jr $ra
-    nop
-
-_GB_SOUND_ENABLED:
-    addi $sp, $sp, -8
-    sw $ra, 0($sp)
-    sb VAL, 4($sp)
-    jal _GB_SYNC_AUDIO
-    nop
-    lbu VAL, 4($sp)
-    andi VAL, VAL, REG_NR52_ON_OFF
-    read_register_direct $at, REG_NR52
-    andi $at, $at, %lo(~REG_NR52_ON_OFF)
-    or VAL, VAL, $at
-    write_register_direct VAL, REG_NR52
-    andi $at, VAL, REG_NR52_ON_OFF
-    bnez $at, _GB_SOUND_ENABLED_END
-    nop
-    write_register_direct $zero, REG_NR10 + 0
-    write_register_direct $zero, REG_NR10 + 1
-    write_register_direct $zero, REG_NR10 + 2
-    write_register_direct $zero, REG_NR10 + 3
-    write_register_direct $zero, REG_NR10 + 4
-
-    write_register_direct $zero, REG_NR10 + 5
-    write_register_direct $zero, REG_NR10 + 6
-    write_register_direct $zero, REG_NR10 + 7
-    write_register_direct $zero, REG_NR10 + 8
-    write_register_direct $zero, REG_NR10 + 9
-    
-    write_register_direct $zero, REG_NR10 + 10
-    write_register_direct $zero, REG_NR10 + 11
-    write_register_direct $zero, REG_NR10 + 12
-    write_register_direct $zero, REG_NR10 + 13
-    write_register_direct $zero, REG_NR10 + 14
-    
-    write_register_direct $zero, REG_NR10 + 15
-    write_register_direct $zero, REG_NR10 + 16
-    write_register_direct $zero, REG_NR10 + 17
-    write_register_direct $zero, REG_NR10 + 18
-    write_register_direct $zero, REG_NR10 + 19
-    
-    write_register_direct $zero, REG_NR10 + 20
-    write_register_direct $zero, REG_NR10 + 21
-    write_register_direct $zero, REG_NR10 + 22
-
-_GB_SOUND_ENABLED_END:
-    lw $ra, 0($sp)
-    jr $ra
-    addi $sp, $sp, 8
-
-_GB_SYNC_AUDIO:
-    save_state_on_stack
-
-    jal GB_CALC_UNSCALED_CLOCKS
-    nop
-
-    move $a0, Memory
-    move $a1, $v0
-    call_c_fn tickAudio, 2
-
-    restore_state_from_stack
-
-    jr $ra
+_GB_SYNC_AUDIO: # local: the sound is ours, see _sound.s
+    j SYNC_SOUND
     nop
 
 ############################
@@ -457,7 +375,11 @@ _GB_WRITE_REG_LCDC_ON:
     # correctly
     write_register_direct $zero, REG_LY # set LY to 0
 
-    addi TMP2, CYCLES_RUN, -1 # local: the first line is a cycle shorter
+    # local: the first line is a cycle shorter, or two of the fast ones
+    read_register_direct $at, REG_KEY1
+    srl $at, $at, 7
+    addi $at, $at, 1
+    sub TMP2, CYCLES_RUN, $at
     sll TMP2, TMP2, 8
     jal QUEUE_STOPPING_POINT
     addi TMP2, TMP2, CPU_STOPPING_POINT_TYPE_SCREEN_2
@@ -844,6 +766,19 @@ _GB_DMA_BLOCK_START:
     andi TMP2, TMP2, 0xFF0
     add TMP2, TMP2, $at
 
+.if PICTURE # local
+    lui $at, %hi(gVramMarks)
+    lw $at, %lo(gVramMarks)($at)
+    andi VAL, TMP3, 0x1FF0
+    srl VAL, VAL, 9
+    addu VAL, VAL, $at
+    li $v0, 1
+    sb $v0, 0x200(VAL)
+    andi VAL, TMP3, 0x1FF0
+    srl VAL, VAL, 4
+    addu $at, $at, VAL
+    sb $v0, 0($at)
+.endif
     addi TMP3, TMP3, 0x8000
     andi $at, TMP3, 0xF000
     srl $at, 10
@@ -897,6 +832,33 @@ _GB_WRITE_PALLETE_ADDR_1:
 
 
 _GB_WRITE_PALETTE:
+    # local: while a line is drawn the colors can't be written, only the place moves on
+    read_register_direct $at, REG_LCDC_STATUS
+    andi $at, $at, REG_LCDC_STATUS_MODE
+    addi $at, $at, -3
+    bnez $at, _GB_WRITE_PALETTE_OPEN
+    sll TMP3, Param0, 1
+    add TMP3, TMP3, Memory
+    lbu $at, (MEMORY_MISC_START+REG_BCPS-MM_REGISTER_START)(TMP3)
+    andi $at, $at, 0x80
+    bnez $at, _GB_WRITE_PALETTE_NEXT
+    nop
+    jr $ra
+    nop
+_GB_WRITE_PALETTE_OPEN:
+.if PICTURE # local: the lines before this one keep the old colors
+    lui $at, %hi(gPalleteDirty)
+    lw $at, %lo(gPalleteDirty)($at)
+    bnez $at, _GB_WRITE_PALETTE_KNOWN
+    addi $sp, $sp, -8
+    sw $ra, 0($sp)
+    la $at, picture_colors
+    jal CALL_C
+    nop
+    lw $ra, 0($sp)
+_GB_WRITE_PALETTE_KNOWN:
+    addi $sp, $sp, 8
+.endif
     la $at, gPalleteDirty
     li TMP2, 1
     sw TMP2, 0($at)
@@ -918,6 +880,7 @@ _GB_WRITE_PALETTE:
     andi $at, $at, 0x80
     beqz $at, _GB_BASIC_REGISTER_WRITE
     nop
+_GB_WRITE_PALETTE_NEXT:
     lbu VAL, (MEMORY_MISC_START+REG_BCPS-MM_REGISTER_START)(TMP3)
     addi ADDR, ADDR, -1
     addi VAL, VAL, 1

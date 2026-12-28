@@ -4,7 +4,7 @@
 #include "gb.h"
 #include <malloc.h>
 #include <string.h>
-#if COUNT > 1
+#if COUNT == 2
 extern uint32_t gProfile[0x10001];
 #endif
 
@@ -20,7 +20,7 @@ int main(void) {
     if (!gb_start(&cpu, &mem, rom, size)) { debugf("BENCH not supported\n"); console_end(0); }
     uint64_t all[2] = {}, ran[2] = {}; uint32_t worst[2] = {}, frames[2] = {}; int left = 0, worst_at = 0;
     for (int f = 0; f < 4800; f++) {
-#if COUNT > 1
+#if COUNT == 2
         if (f == 1800) memset(gProfile, 0, sizeof gProfile);
 #endif
         gb_pad(&mem, pad(f)); gInstructions = 0;
@@ -33,7 +33,7 @@ int main(void) {
         classes[fast][us / 1000 > 23 ? 23 : us / 1000]++;
         if (f % 600 == 599) debugf("AT %d pc %04x lcdc %02x stop %d us %lu fast %d\n", f, cpu.pc, REG(&mem, 0xFF40), cpu.stop, us, fast);
     }
-#if COUNT > 1
+#if COUNT == 2
     uint64_t sum = 0; for (int i = 0; i < 0x10000; i++) sum += gProfile[i];
     for (int n = 0; n < 60; n++) {
         int at = 1; for (int i = 1; i <= 0x10000; i++) if (gProfile[i] > gProfile[at]) at = i;

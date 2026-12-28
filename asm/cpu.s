@@ -7,7 +7,6 @@
 .include "asm/registers.inc"
 .include "asm/memory.inc"
 
-.include "asm/_debug.s"
 
 .macro clear_flags flags
     andi GB_F, GB_F, %lo(~(\flags))
@@ -19,7 +18,8 @@
 
 .set VALIDATE_STATE, 0
 
-# local: --defsym COUNT=1 counts the instructions for the tests, 2 also counts them per address
+# local: --defsym COUNT=1 counts the instructions for the tests, 2 also counts them per address,
+# 3 also runs one instruction at a time at double speed
 .ifndef COUNT
 .set COUNT, 0
 .endif
@@ -76,7 +76,9 @@ runCPU:
     beqz $at, _CALC_CYCLE_TO
     nop
     # double speed mode
+.if COUNT != 3
     sll CycleTo, CycleTo, 1
+.endif
 _CALC_CYCLE_TO:
     add TMP2, CycleTo, CYCLES_RUN    # calculate upper bound of execution
     sll TMP2, TMP2, 8
@@ -106,7 +108,7 @@ DECODE_NEXT:
     addiu TMP2, TMP2, 1
     sw TMP2, %lo(gInstructions)($at)
 .endif
-.if COUNT > 1
+.if COUNT == 2
     sll TMP2, GB_PC, 2
     lui $at, %hi(gProfile)
     addu $at, $at, TMP2
@@ -280,9 +282,10 @@ _GB_CALC_UNSCALED_CLOCKS_NORMAL_SPEED:
 .include "asm/_cpu_inst_prefix.s"
 .include "asm/_memory.s"
 .include "asm/_registers.s"
-.include "asm/_mbc7.s"
-.include "asm/_mbc.s"
+.include "asm/_cart.s"
 .include "asm/_lcd.s"
+
+.include "asm/_sound.s"
 .if PICTURE
 .include "asm/_picture.s"
 .endif

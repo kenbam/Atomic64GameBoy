@@ -10,7 +10,7 @@ typedef struct {
     void (*read)(uint32_t at, void *to, uint32_t bytes);
     void (*erase)(int sector);                      // Only starts it. It can take 200 ms
     bool (*busy)(void);                             // Asked at the start of each step. true: nothing else may happen yet
-    void (*write)(int page, const void *from);      // 128 bytes, into an erased page. Only starts it, 5 ms
+    void (*write)(int page, const void *from);      // 128 bytes, into an erased page. Only starts it
 } save_chip_t;
 
 // SAVE_UNKNOWN: something is there that we don't recognize, or the cartridge has too much memory. Nothing is written then.

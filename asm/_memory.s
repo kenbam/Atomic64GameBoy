@@ -106,14 +106,17 @@ _GB_DO_WRITE_RAM:
 .global GB_WRITE_ROM_BANK
 .align 4
 GB_WRITE_ROM_BANK:
-    lw Param0, MEMORY_BANK_SWITCHING(Memory)
     save_state_on_stack
+    jal GB_CALC_UNSCALED_CLOCKS # local: for the clock
+    nop
+    move $a3, $v0
+    lw $v0, MEMORY_BANK_SWITCHING(Memory)
 
     addi $sp, $sp, -32 # local: room for the arguments in o64
 
     move $a0, Memory
     move $a1, ADDR
-    jalr $ra, Param0
+    jalr $ra, $v0
     move $a2, VAL
 
     addi $sp, $sp, 32

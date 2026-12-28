@@ -20,7 +20,7 @@
     .set noreorder
     .data
     RSPQ_BeginOverlayHeader
-        RSPQ_DefineCommand Cmd_Lines, 24
+        RSPQ_DefineCommand Cmd_Jobs, 16
     RSPQ_EndOverlayHeader
     RSPQ_EmptySavedState
 
@@ -37,6 +37,8 @@ MASKS:
     .bss
     .align 4
 RECORDS:    .ds.b 256
+JOB:        .ds.b 32
+STATE:      .ds.b 16        # Jobs left, address of the next one, video RAM, done word
 OAM:        .ds.b 160
 GROUND:     .ds.b LAYER
 WINDOW:     .ds.b LAYER
@@ -61,11 +63,30 @@ DONE:       .ds.b 8
     #define M_NUMBER vmasks.e3
     #define M_PRIO  vmasks.e4
 
-    # a0: first line << 16 | number of lines << 8 | color. a1: video RAM, a2: records, a3: picture, then OAM, done word
-    .func Cmd_Lines
-Cmd_Lines:
-    move vram, a1
-    move out, a3
+    # A job, 32 bytes: first line << 16 | number of lines << 8 | color, number of runs, runs, records, picture, OAM.
+    # a0: number of jobs, a1: jobs, a2: the RSP's copy of video RAM, a3: done word
+    .func Cmd_Jobs
+Cmd_Jobs:
+    andi a0, 0xFFFF
+    sw a0, %lo(STATE) + 0
+    sw a1, %lo(STATE) + 4
+    sw a2, %lo(STATE) + 8
+    sw a3, %lo(STATE) + 12
+NextJob:
+    lw s0, %lo(STATE) + 4
+    addi t4, s0, 32
+    sw t4, %lo(STATE) + 4
+    li s4, %lo(JOB)
+    jal DMAIn
+    li t0, DMA_SIZE(32, 1)
+    lw count, %lo(JOB) + 4
+    lw vram, %lo(STATE) + 8
+    bnez count, Blocks
+    lw a1, %lo(JOB) + 8
+Lines:
+    lw a0, %lo(JOB) + 0
+    lw a2, %lo(JOB) + 12
+    lw out, %lo(JOB) + 16
     srl line, a0, 16
     andi line, 0xFF
     srl count, a0, 8
@@ -79,7 +100,7 @@ Cmd_Lines:
     sll t0, count, 4
     jal DMAInAsync
     addi t0, -1
-    lw s0, CMD_ADDR(16, 24)
+    lw s0, %lo(JOB) + 20
     li s4, %lo(OAM)
     jal DMAIn
     li t0, DMA_SIZE(160, 1)
@@ -319,8 +340,14 @@ LineReady:
     addi count, -1
     bnez count, NextLine
     nop
-    # The CPU waits for this word
-    lw s0, CMD_ADDR(20, 24)
+    lw t4, %lo(STATE) + 0
+    addi t4, -1
+    bnez t4, NextJob
+    sw t4, %lo(STATE) + 0
+    jal DMAWaitIdle
+    nop
+    # The CPU looks at this word
+    lw s0, %lo(STATE) + 12
     li s4, %lo(DONE)
     sw line, 0(s4)
     jal DMAOut
@@ -352,6 +379,42 @@ FoundPut:
     bnez t5, FoundNext
     nop
     b Searched
+    nop
+    .endfunc
+
+    # Brings the RSP's copy of video RAM up to date. count: number of runs, a1: runs
+    # A run is 8 bytes: address of the new bytes, place in the copy << 16 | bytes, at most 432
+    .func Blocks
+Blocks:
+    move s0, a1
+    li s4, %lo(RECORDS)
+    jal DMAIn
+    li t0, DMA_SIZE(256, 1)
+    addi a1, 256
+    li record, %lo(RECORDS)
+1:  lw s0, 0(record)
+    lhu t9, 6(record)
+    addi t9, -1
+    li s4, %lo(GROUND)
+    jal DMAInAsync
+    move t0, t9
+    lhu s0, 4(record)
+    add s0, vram
+    li s4, %lo(GROUND)
+    jal DMAOutAsync
+    move t0, t9
+    addi count, -1
+    beqz count, BlocksDone
+    addi record, 8
+    xori t4, record, %lo(RECORDS) + 256
+    bnez t4, 1b
+    nop
+    b Blocks
+    nop
+BlocksDone:
+    jal DMAWaitIdle
+    nop
+    j Lines
     nop
     .endfunc
 
