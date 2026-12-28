@@ -43,7 +43,7 @@ int main(void) {
 #else
             if (n >= FIRST && n < FIRST + SHOW + 0u) debugf("T %lu %04x %02x%02x %02x%02x %02x%02x %02x%02x %04x ly %02x cycle %lu\n", n, was.pc, was.a, was.f, was.b, was.c, was.d, was.e, was.h, was.l, was.sp, ly, was.cycles);
 #if PICTURE && defined STATE_AT      // What the length of phase 3 depends on, like the reference
-            if (n >= STATE_AT - 60u && n <= STATE_AT) debugf("PHASE %lu ly %d extra %lu sprites %d scroll %02x window %02x %02x lcdc %02x next %lx stat %02x\n", n, ly, gPhase3Extra, gSpriteDots[ly % 144], REG(&mem, 0xFF43), REG(&mem, 0xFF4A), REG(&mem, 0xFF4B), REG(&mem, 0xFF40), cpu.next_screen, REG(&mem, 0xFF41));
+            if (n >= STATE_AT - STATE_SPAN + 0u && n <= STATE_AT) debugf("PHASE %lu ly %d extra %lu sprites %d scroll %02x window %02x %02x lcdc %02x next %lx stat %02x requested %02x\n", n, ly, gPhase3Extra, gSpriteDots[ly % 144], REG(&mem, 0xFF43), REG(&mem, 0xFF4A), REG(&mem, 0xFF4B), REG(&mem, 0xFF40), cpu.next_screen, REG(&mem, 0xFF41), REG(&mem, 0xFF0F));
             if (n == STATE_AT) { debugf("OAM"); for (int i = 0; i < 160; i += 4) if (mem.oam[i]) debugf(" %d,%d", mem.oam[i], mem.oam[i + 1]); debugf("\n"); }
 #endif
 #ifdef INTERRUPTS       // As the reference with interrupts. The stack is in the first work RAM bank or the second
