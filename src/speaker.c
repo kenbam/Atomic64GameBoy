@@ -17,7 +17,8 @@ static void feed(void) {
 void speaker_open(int rate) {
     pieces = malloc_uncached_aligned(64, PIECES * sizeof pieces[0]);
     int clock = get_tv_type() == TV_PAL ? 49656530 : get_tv_type() == TV_MPAL ? 48628316 : 48681818;
-    int divide = (clock + rate / 2) / rate, bits = divide / 66; if (bits > 16) bits = 16;
+    // The hardware plays an odd divider like the next even one
+    int divide = (clock / rate + 1) / 2 * 2, bits = divide / 66; if (bits > 16) bits = 16;
     AI->rate = divide - 1; AI->bits = bits - 1; AI->control = 1;
     register_AI_handler(feed); set_AI_interrupt(1);
 }
