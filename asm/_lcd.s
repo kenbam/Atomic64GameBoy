@@ -128,5 +128,7 @@ _READ_LCD_NOW_NO_LYC:
     andi $v0, $v0, %lo(~REG_LCDC_STATUS_LYC)
 _READ_LCD_NOW_OLD:
     read_register_direct $v0, REG_LCDC_STATUS
+    read_register_direct $at, _REG_STAT_FIRST
+    xor $v0, $v0, $at
     jr $ra
     ori $v0, $v0, 0x80

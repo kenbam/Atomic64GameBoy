@@ -381,35 +381,52 @@ _GB_WRITE_REG_LCDC_ON:
     sw TMP2, 12(TMP2)
 .endif
 
-    read_register_direct $at, REG_LCDC_STATUS
-    andi $at, $at, %lo(~REG_LCDC_STATUS_MODE)
-    ori $at, $at, REG_LCDC_STATUS_MODE_1
-    write_register_direct $at, REG_LCDC_STATUS # set mode to 1
-
-    # setting status to 1 with ly = 0
-    # will result in the screen timing starting
-    # correctly
-    write_register_direct $zero, REG_LY # set LY to 0
-
-    # local: the first line is a cycle shorter, or two of the fast ones
+    # local: the first line has no phase 2. It shows phase 0 there, but only LYC can request an interrupt
+    write_register_direct $zero, REG_LY
+    read_register_direct Param0, REG_LCDC_STATUS
+    andi Param0, Param0, %lo(~REG_LCDC_STATUS_LYC)
+    ori Param0, Param0, REG_LCDC_STATUS_MODE_3
+    li $at, REG_LCDC_STATUS_MODE_3
+    write_register_direct $at, _REG_STAT_FIRST
+    read_register_direct $at, REG_LYC
+    bnez $at, _GB_WRITE_REG_LCDC_ON_QUEUE
+    write_register_direct Param0, REG_LCDC_STATUS
+    ori Param0, Param0, REG_LCDC_STATUS_LYC
+    write_register_direct Param0, REG_LCDC_STATUS
+    andi $at, Param0, REG_LCDC_LYC_INT
+    beqz $at, _GB_WRITE_REG_LCDC_ON_QUEUE
+    nop
+    read_register_direct $at, _REG_STAT_LINE
+    bnez $at, _GB_WRITE_REG_LCDC_ON_QUEUE
+    nop
+    sw VAL, 4($sp)
+    jal REQUEST_INTERRUPT
+    li VAL, INTERRUPT_LCD_STAT
+    lw VAL, 4($sp)
+_GB_WRITE_REG_LCDC_ON_QUEUE:
+    # it is a cycle shorter, or two of the fast ones
     read_register_direct $at, REG_KEY1
     srl $at, $at, 7
-    addi $at, $at, 1
-    sub TMP2, CYCLES_RUN, $at
+    li TMP2, REG_LCDC_STATUS_MODE_2_CYCLES - 1
+    sllv TMP2, TMP2, $at
+    add TMP2, TMP2, CYCLES_RUN
     sll TMP2, TMP2, 8
     jal QUEUE_STOPPING_POINT
-    addi TMP2, TMP2, CPU_STOPPING_POINT_TYPE_SCREEN_2
-      
+    addi TMP2, TMP2, CPU_STOPPING_POINT_TYPE_SCREEN_3
+
     lw $ra, 0($sp)
     j _GB_WRITE_REG_LCDC_WRITE
     addi $sp, $sp, 8 
 
 _GB_WRITE_REG_LCDC_OFF:
-    
-    read_register_direct $at, REG_LCDC_STATUS
-    andi $at, $at, %lo(~(REG_LCDC_STATUS_MODE | REG_LCDC_STATUS_LYC))
-    # todo check if LYC is 0
-    write_register_direct $at, REG_LCDC_STATUS # set mode to 1
+    # local: the interrupt line and the bit of LYC stay as they are until it's turned on
+    read_register_direct Param0, REG_LCDC_STATUS
+    jal CHECK_LCDC_STAT_FLAG
+    read_register_direct TMP3, REG_LY
+    write_register_direct $v0, _REG_STAT_LINE
+    write_register_direct $zero, _REG_STAT_FIRST
+    andi $at, Param0, %lo(~REG_LCDC_STATUS_MODE)
+    write_register_direct $at, REG_LCDC_STATUS
     write_register_direct $zero, REG_LY # set LY to 0
     jal REMOVE_STOPPING_POINT # update stopping point
     li Param0, CPU_STOPPING_POINT_TYPE_SCREEN_0
@@ -430,11 +447,33 @@ _GB_WRITE_REG_LCDC_WRITE:
 ############################
 
 _GB_WRITE_REG_LCDC_STATUS:
+    read_register_direct $at, REG_LCDC
+    andi $at, $at, REG_LCDC_LCD_ENABLE
+    beqz $at, _GB_WRITE_REG_LCDC_STATUS_OFF
+    read_register_direct Param0, REG_LCDC_STATUS
     addi $sp, $sp, -8
     sw $ra, 0($sp)
 
-    read_register_direct Param0, REG_LCDC_STATUS
     jal CHECK_LCDC_STAT_FLAG
+    read_register_direct TMP3, REG_LY
+
+    # local: on a Game Boy all interrupts of STAT are on for a moment during the write, except the one of phase 2
+    lbu $at, CPU_STATE_GBC(CPUState)
+    or $at, $at, $v0
+    bnez $at, _GB_WRITE_REG_LCDC_STATUS_KEEP
+    ori Param0, Param0, REG_LCDC_H_BLANK_INT | REG_LCDC_V_BLANK_INT | REG_LCDC_LYC_INT
+    andi $at, Param0, REG_LCDC_OAM_INT # was off as the line is low, or doesn't count now
+    jal CHECK_LCDC_STAT_FLAG
+    xor Param0, Param0, $at
+    beqz $v0, _GB_WRITE_REG_LCDC_STATUS_KEEP
+    nop
+    sw VAL, 4($sp)
+    jal REQUEST_INTERRUPT
+    li VAL, INTERRUPT_LCD_STAT
+    lw VAL, 4($sp)
+    li $v0, 1
+_GB_WRITE_REG_LCDC_STATUS_KEEP:
+    read_register_direct Param0, REG_LCDC_STATUS
     read_register_direct TMP3, REG_LY
 
     # prevent writing readonly registers
@@ -446,9 +485,20 @@ _GB_WRITE_REG_LCDC_STATUS:
     j _GB_CHECK_RISING_STAT
     move Param0, VAL
 
+_GB_WRITE_REG_LCDC_STATUS_OFF: # local: no interrupt while the LCD is off
+    andi VAL, VAL, %lo(~(REG_LCDC_STATUS_MODE | REG_LCDC_STATUS_LYC))
+    andi $at, Param0, (REG_LCDC_STATUS_MODE | REG_LCDC_STATUS_LYC)
+    or VAL, VAL, $at
+    jr $ra
+    write_register_direct VAL, REG_LCDC_STATUS
+
 ############################
 
 _GB_WRITE_REG_LCY:
+    read_register_direct $at, REG_LCDC # local
+    andi $at, $at, REG_LCDC_LCD_ENABLE
+    beqz $at, _GB_WRITE_REGISTER
+    nop
     addi $sp, $sp, -8
     sw $ra, 0($sp)
     

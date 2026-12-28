@@ -453,6 +453,7 @@ _ENTER_MODE_2_SKIP_SCREEN_START:
     write_register_direct TMP3, REG_LY
 
 ENTER_MODE_3:
+    write_register_direct $zero, _REG_STAT_FIRST # local
     read_register_direct TMP3, REG_LY
 .if PICTURE
     jal RECORD_LINE # local
