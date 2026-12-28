@@ -59,6 +59,7 @@ _GB_PREFIX_DECODE_HL:
     sll ADDR, GB_H, 8
     jal GB_DO_READ
     or ADDR, ADDR, GB_L
+    lbu TMP2, -1(PC_MEM_POINTER) # local: a read of a register changes TMP2, so take the instruction again
     jal _GB_PREFIX_DECODE_INSTRUCTION
     move Param0, $v0
     addi CYCLES_RUN, CYCLES_RUN, CYCLES_PER_INSTR * 1 # update cycles run separate. This allows the bit instructions to take 3 cycles
