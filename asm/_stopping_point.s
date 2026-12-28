@@ -78,6 +78,8 @@ CALCULATE_TIMA_VALUE:
     addiu $v0, TMP2, 1 
     # if there is no timer running, do nothing
     beqz $v0, _CALCULATE_TIMA_VALUE_NONE 
+    sltu $at, TMP2, CYCLES_RUN
+    bnez $at, _CALCULATE_TIMA_VALUE_LATE # local: it ran over a cycle or more ago
     nop
 
     read_register_direct $at, REG_TAC # load the timer attributes table
@@ -99,6 +101,15 @@ CALCULATE_TIMA_VALUE:
     # write TIMA register
     write_register_direct $v0, REG_TIMA
 
+    jr $ra
+    nop
+_CALCULATE_TIMA_VALUE_LATE:
+    addi $sp, $sp, -8
+    sw $ra, 0($sp)
+    jal TIMER_LOAD_LATE
+    nop
+    lw $ra, 0($sp)
+    addi $sp, $sp, 8
 _CALCULATE_TIMA_VALUE_NONE:
     jr $ra
     read_register_direct $v0, REG_TIMA # local: was 0
@@ -563,8 +574,8 @@ CHECK_LSTAT_INTERRUPT_SKIP_INTERRUPT:
     nop
 
 HANDLE_DEQUEUE_TIMER_RESET:
-    read_register_direct TMP2, REG_TMA
-    write_register_direct TMP2, REG_TIMA
+    jal TIMER_LOAD_LATE # local
+    nop
 
     jal CALCULATE_NEXT_TIMER_INTERRUPT
     nop

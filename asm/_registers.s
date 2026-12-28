@@ -304,18 +304,26 @@ _GB_WRITE_REG_DIV:
     jal _GB_SET_SOUND_REGISTER # local: DIV is the clock of the envelopes
     nop
 
-    # ensure tima value is accurate before changing 
-    # the div register
-    jal CALCULATE_TIMA_VALUE
+    jal TIMER_STOP
     nop
+    # local: the bit that counts goes low. If it was high, that is a step
+    read_register_direct Param0, REG_TAC
+    andi $at, Param0, REG_TAC_STOP_BIT
+    beqz $at, _GB_WRITE_REG_DIV_RESET
+    nop
+    jal TIMER_BIT
+    nop
+    beqz $v0, _GB_WRITE_REG_DIV_RESET
+    nop
+    jal TIMER_STEP
+    nop
+_GB_WRITE_REG_DIV_RESET:
 
     # DIV = (((CYCLES_RUN << 2) + _REG_DIV_OFFSET) >> 8) & 0xFF
     # _REG_DIV_OFFSET = -(CYCLES_RUN << 2) & 0xFFFF
     sll $at, CYCLES_RUN, 2
     sub $at, $zero, $at
     write_register16_direct $at, _REG_DIV_OFFSET
-    jal REMOVE_STOPPING_POINT
-    li Param0, CPU_STOPPING_POINT_TYPE_TIMER_RESET
     lw $ra, 0($sp)
     j CALCULATE_NEXT_TIMER_INTERRUPT
     addi $sp, $sp, 8
@@ -323,28 +331,149 @@ _GB_WRITE_REG_DIV:
 _GB_WRITE_REG_TIMA:
     addi $sp, $sp, -8
     sw $ra, 0($sp)
-    jal REMOVE_STOPPING_POINT
-    li Param0, CPU_STOPPING_POINT_TYPE_TIMER_RESET
-    lw $ra, 0($sp)
-    addi $sp, $sp, 8
-    j CALCULATE_NEXT_TIMER_INTERRUPT
+    lw $at, CPU_STATE_NEXT_TIMER(CPUState)
+    addi $at, $at, 1
+    jal TIMER_STOP
+    sw $at, 4($sp)
+    lw $at, 4($sp)
+    beq $at, CYCLES_RUN, _GB_WRITE_REG_TIMA_LATE # local: TIMA has just been loaded from TMA, the write is lost
+    nop
     write_register_direct VAL, REG_TIMA
+_GB_WRITE_REG_TIMA_LATE:
+    lw $ra, 0($sp)
+    j CALCULATE_NEXT_TIMER_INTERRUPT
+    addi $sp, $sp, 8
     
 _GB_WRITE_REG_TMA:
+    # local: an overflow two or more cycles ago has loaded the old value
+    lw $at, CPU_STATE_NEXT_TIMER(CPUState)
+    addi TMP2, CYCLES_RUN, -1
+    sltu $at, $at, TMP2
+    bnez $at, _GB_WRITE_REG_TMA_DUE
+    nop
     jr $ra
     write_register_direct VAL, REG_TMA
+_GB_WRITE_REG_TMA_DUE:
+    addi $sp, $sp, -8
+    sw $ra, 0($sp)
+    jal TIMER_STOP
+    nop
+    write_register_direct VAL, REG_TMA
+    lw $ra, 0($sp)
+    j CALCULATE_NEXT_TIMER_INTERRUPT
+    addi $sp, $sp, 8
 
 _GB_WRITE_REG_TAC:
     addi $sp, $sp, -8
     sw $ra, 0($sp)
+    jal TIMER_STOP
+    nop
+    # local: a step if the bit that counts was high and the new one is low, or the timer is off now
+    read_register_direct Param0, REG_TAC
+    andi $at, Param0, REG_TAC_STOP_BIT
+    beqz $at, _GB_WRITE_REG_TAC_SET
+    nop
+    jal TIMER_BIT
+    nop
+    beqz $v0, _GB_WRITE_REG_TAC_SET
+    andi $at, VAL, REG_TAC_STOP_BIT
+    beqz $at, _GB_WRITE_REG_TAC_STEP
+    nop
+    jal TIMER_BIT
+    move Param0, VAL
+    bnez $v0, _GB_WRITE_REG_TAC_SET
+    nop
+_GB_WRITE_REG_TAC_STEP:
+    jal TIMER_STEP
+    nop
+_GB_WRITE_REG_TAC_SET:
+    write_register_direct VAL, REG_TAC
+    lw $ra, 0($sp)
+    j CALCULATE_NEXT_TIMER_INTERRUPT
+    addi $sp, $sp, 8
+
+# local: takes the overflow out of the queue and brings TIMA up to date. One that is due already happens first
+TIMER_STOP:
+    addi $sp, $sp, -8
+    sw $ra, 0($sp)
+    lw $at, CPU_STATE_NEXT_TIMER(CPUState)
+    sltu $at, CYCLES_RUN, $at
+    beqz $at, _TIMER_STOP_DUE
+    nop
     jal CALCULATE_TIMA_VALUE
     nop
+    b _TIMER_STOP_REMOVE
+    nop
+_TIMER_STOP_DUE:
+    jal TIMER_LOAD_LATE
+    nop
+    jal TIMER_REQUEST
+    nop
+_TIMER_STOP_REMOVE:
     jal REMOVE_STOPPING_POINT
     li Param0, CPU_STOPPING_POINT_TYPE_TIMER_RESET
     lw $ra, 0($sp)
+    jr $ra
     addi $sp, $sp, 8
-    j CALCULATE_NEXT_TIMER_INTERRUPT
-    write_register_direct VAL, REG_TAC
+
+# local: TIMA started from TMA at the overflow and may have counted since, during a long instruction
+TIMER_LOAD_LATE:
+    read_register_direct $at, REG_TAC
+    addi $at, $at, -1
+    andi $at, $at, REG_TAC_CLOCK_SELECT
+    addi $at, $at, 1
+    sll $at, $at, 1
+    lw TMP2, CPU_STATE_NEXT_TIMER(CPUState)
+    sub TMP2, CYCLES_RUN, TMP2
+    srlv TMP2, TMP2, $at
+    read_register_direct TMP3, REG_TMA
+    add TMP2, TMP2, TMP3
+    addi TMP3, TMP3, -0x100
+_TIMER_LOAD_LATE_AGAIN:
+    sltiu $at, TMP2, 0x100
+    bnez $at, _TIMER_LOAD_LATE_END
+    nop
+    j _TIMER_LOAD_LATE_AGAIN
+    add TMP2, TMP2, TMP3
+_TIMER_LOAD_LATE_END:
+    jr $ra
+    write_register_direct TMP2, REG_TIMA
+
+# local: the bit of the clock that makes TIMA count with TAC in Param0. Result in $v0
+TIMER_BIT:
+    addi $at, Param0, -1
+    andi $at, $at, REG_TAC_CLOCK_SELECT
+    sll $at, $at, 1
+    addi $at, $at, 3
+    read_register16_direct TMP2, _REG_DIV_OFFSET
+    sll $v0, CYCLES_RUN, 2
+    add $v0, $v0, TMP2
+    srlv $v0, $v0, $at
+    jr $ra
+    andi $v0, $v0, 1
+
+# local: TIMA counts one, maybe over the end
+TIMER_STEP:
+    read_register_direct $at, REG_TIMA
+    addi $at, $at, 1
+    andi $at, $at, 0xFF
+    beqz $at, _TIMER_STEP_LOAD
+    nop
+    jr $ra
+    write_register_direct $at, REG_TIMA
+_TIMER_STEP_LOAD:
+    read_register_direct $at, REG_TMA
+    write_register_direct $at, REG_TIMA
+TIMER_REQUEST:
+    addi $sp, $sp, -8
+    sw $ra, 0($sp)
+    sw VAL, 4($sp)
+    jal REQUEST_INTERRUPT
+    li VAL, INTERRUPTS_TIMER
+    lw VAL, 4($sp)
+    lw $ra, 0($sp)
+    jr $ra
+    addi $sp, $sp, 8
     
 _GB_WRITE_REG_INT_REQ:
     addi $sp, $sp, -8
