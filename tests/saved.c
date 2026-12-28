@@ -20,7 +20,7 @@ static void show(void) {
     uint32_t sum = 0; for (int i = 0; i < SAVE_SIZE; i += 4) sum = sum * 31 + ((uint32_t)flash[i] << 24 | flash[i + 1] << 16 | flash[i + 2] << 8 | flash[i + 3]);
     open_it(); uint8_t got[SAVE_MOST]; memcpy(got, s.data, sizeof got); int n = got[2]; uint8_t *c = s.data + 0x8000;
     printf("kind %d number %u next %u all %08x content %08x counter %d clock %d:%02d:%02d day %d flags %02x", s.kind, s.number, s.next_page, sum, s.sum, n, c[8], c[4], c[0], c[12], c[16]);
-    content(n); printf(" memory %s\n", s.kind == SAVE_FOUND ? memcmp(got, s.data, sizeof got) ? "DIFFERENT" : "right" : "-");
+    content(n); printf(" memory %s\n", s.kind == SAVE_FOUND || s.kind == SAVE_PLAIN ? memcmp(got, s.data, sizeof got) ? "DIFFERENT" : "right" : "-");
 }
 int main(int argc, char **argv) {
     bool make = !strcmp(argv[1], "make"); const char *kind = argv[2], *file = argv[make ? 3 : 2];
@@ -30,7 +30,7 @@ int main(int argc, char **argv) {
     if (strcmp(kind, "empty")) {
         for (int k = 99; k <= 100; k++) { content(k); save_begin(&s); while (save_step(&s)) if (k == 100 && !strcmp(kind, "cut") && !s.main_broken && s.next_page == 4 && s.page > 100) break; }
         if (!strcmp(kind, "copy")) for (int i = 0; i < 5000; i++) flash[SAVE_COPY + 7000 + i] ^= i * 37 + 1;
-        if (!strcmp(kind, "foreign")) { srand(5); memcpy(flash, "SVID", 4); for (int i = 4; i < 40000; i++) flash[i] = rand(); }
+        if (!strcmp(kind, "foreign")) { memset(flash, 0xFF, sizeof flash); srand(5); memcpy(flash, "GB64\0\0\0\2", 8); for (int i = 8; i < 20000; i++) flash[i] = rand(); }
     }
     f = fopen(file, "wb"); fwrite(flash, 1, sizeof flash, f); fclose(f); show();
 }

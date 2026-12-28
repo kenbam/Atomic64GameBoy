@@ -13,12 +13,13 @@ typedef struct {
     void (*write)(int page, const void *from);      // 128 bytes, into an erased page. Only starts it
 } save_chip_t;
 
-// SAVE_UNKNOWN: something is there that we don't recognize, or the cartridge has too much memory. Nothing is written then.
-typedef enum { SAVE_NEW, SAVE_FOUND, SAVE_UNKNOWN } save_kind_t;
+// SAVE_UNKNOWN: something is there that we don't recognize, or the cartridge has too much memory.
+// SAVE_PLAIN: has no mark of ours, but looks like the file of a PC emulator. data has it. Nothing is written in either case.
+typedef enum { SAVE_NEW, SAVE_FOUND, SAVE_UNKNOWN, SAVE_PLAIN } save_kind_t;
 typedef struct {
     const save_chip_t *chip; save_kind_t kind;
     uint32_t game, size;                // size: memory and clock
-    uint32_t next_page, number, sum;    // The log
+    uint32_t next_page, number, sum, there;     // The log. there: the sum of the save that is there now
     int step, page, sent_page; bool sent, failed, in_copy, main_broken;
     uint8_t data[SAVE_MOST + SAVE_PAGE] __attribute__((aligned(16))), sent_data[SAVE_PAGE] __attribute__((aligned(16)));
 } save_t;

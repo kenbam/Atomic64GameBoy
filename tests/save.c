@@ -21,18 +21,17 @@ int main(void) {
     static const int sizes[] = { 0, 0x200, 0x800, 0x2000, 0x8000 }; long at = 0, part = 0;
     for (int z = 0; z < 5; z++) for (int clock = !sizes[z]; clock < 2; clock++) {
         int size = sizes[z], all = size + clock * 48;
-        // Starts: empty, a file from elsewhere, one save before, a log that is full, a file put over ours,
-        // all 00, a file put over ours with a full log, an almost full log and the power went off in the first place or at its entry
+        // Starts: empty, one save before, a log that is almost full, all 00, a log that is full,
+        // an almost full log and the power went off in the first place or at its entry
         for (int start = 0; start < 9; start++) {
+            if (start == 1 || start == 4) continue;
             srand(z * 16 + start); fill(old, all); fill(new, all); left = -1; memset(flash, start == 5 ? 0 : 0xFF, sizeof flash);
             save_open(&s, &chip, 7, size, clock); bool empty = start == 0 || start == 5;
-            if (start == 1 || start == 4) memcpy(flash, old, all);
             if (start == 2) store(old);
             if (start == 3) for (int i = 0; i < 200; i++) { if (i % 64 == 63) fill(new, all), store(new); if (s.next_page + 2 > 128) { store(old); if (s.next_page + 2 > 128) break; } else store(old); }
-            if (start == 4) { store(new); memcpy(flash, old, all); fill(new, all); }
             if (start >= 6) {
                 while (s.next_page < (start == 6 ? 127 : 123)) { fill(new, all); store(new); }
-                if (start == 6) memcpy(flash, old, all);
+                if (start == 6) memcpy(old, new, all);
                 else {      // The last entry but one, or only half of the last one
                     changes = 0; store(old); CHECK(s.next_page == 125); left = changes - (start == 7 ? 2 : 1); cut = 0;
                     if (!setjmp(off)) store(old);
@@ -53,20 +52,28 @@ int main(void) {
             }
             at = part = -2; CHECK(seen_old && seen_new);
         }
-        // Not ours
-        for (int what = 0; what < 8; what++) for (int seed = 0; seed < 20; seed++) {
+        // Not ours. Nothing may be written, whatever the game does
+        for (int what = 0; what < 14; what++) for (int seed = 0; seed < 40; seed++) {
             srand(seed); memset(flash, seed & 1 ? 0 : 0xFF, sizeof flash); int game = 7;
-            if (what == 0) memcpy(flash, "SVID", 4), fill(flash + 4, 3000);
+            if (what == 0) memcpy(flash, "GB64\0\0\0\2", 8), fill(flash + 8, 500 + seed * 900);
             if (what == 1) fill(flash, sizeof flash);
             if (what == 2) fill(flash, all), flash[all + 128 + rand() % (SAVE_COPY - all - 128)] = 0x55;
             if (what == 3) fill(flash, all), flash[SAVE_COPY + rand() % (SAVE_SIZE - SAVE_COPY)] = 0x55;
-            if (what >= 4) { memset(flash, 0xFF, sizeof flash); save_open(&s, &chip, 7, size, clock); fill(new, all); store(new); }
+            if (what >= 4 && what != 8 && what != 11) { memset(flash, 0xFF, sizeof flash); save_open(&s, &chip, 7, size, clock); fill(new, all); store(new); }
             if (what == 4) game = 8;
-            if (what == 5) memcpy(flash, "SVID", 4);
+            if (what == 5) memcpy(flash, "GB64", 4);
             if (what == 6) fill(flash + SAVE_LOG, 300);
             if (what == 7) fill(flash + SAVE_LOG + 5 * SAVE_PAGE, 128);
+            if (what == 8) fill(flash, all);                               // The plain file of another emulator
+            if (what == 9) fill(flash, seed & 2 ? all : 100);                                           // The same put over ours
+            if (what == 10) flash[rand() % all] ^= 1 << rand() % 8;                                      // Ours with one bit changed
+            if (what == 11) fill(flash, 1 + rand() % sizeof flash);                                      // Random bytes of any length
+            if (what == 12) { int n = seed ? rand() % SAVE_LOG : SAVE_COPY; memset(flash + n, 0xFF, SAVE_SIZE - n); }     // Ours, cut off
+            if (what == 13) memset(flash + SAVE_LOG + rand() % (SAVE_PAGE * 6), 0xFF, SAVE_PAGE * 6);    // The end of the log is missing
             memcpy(before, flash, sizeof flash); at = what; part = seed; changes = 0; save_open(&s, &chip, game, size, clock);
-            CHECK(s.kind == SAVE_UNKNOWN); fill(new, all); store(new); CHECK(!changes && !memcmp(before, flash, sizeof flash));
+            bool plain = what == 8 || (what == 11 && s.kind == SAVE_PLAIN) || (what == 12 && s.kind == SAVE_PLAIN);
+            if (what >= 12 && s.kind == SAVE_FOUND) { CHECK(!memcmp(s.data, new, all)); continue; }      // Both copies or the first entries are still there
+            CHECK(s.kind == (plain ? SAVE_PLAIN : SAVE_UNKNOWN)); CHECK(!plain || !memcmp(s.data, flash, all)); fill(new, all); store(new); CHECK(!changes && !memcmp(before, flash, sizeof flash));
         }
     }
     for (int size = 0; size <= 0x20000; size += 0x10000) { memset(flash, 0xFF, sizeof flash); changes = 0; CHECK(save_open(&s, &chip, 7, size, size)  == SAVE_UNKNOWN); CHECK(!save_begin(&s) && !changes); }

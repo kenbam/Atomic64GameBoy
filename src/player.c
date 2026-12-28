@@ -63,7 +63,8 @@ int main(void) {
 #endif
     switch (battery_start(&mem, rom, flash_chip(), clock_today())) {
         case BATTERY_BIG: page("This game can't save here", "Its cartridge has more save memory than there is room for. You can play, but everything is gone when you switch off.\n\nA: play without saving", true); break;
-        case BATTERY_FOREIGN: page("This save is not ours", "The save file of this game comes from another emulator or another game. It stays as it is, and nothing is saved.\n\nTo start a new save, move the file away.\n\nA: play without saving", true); break;
+        case BATTERY_FOREIGN: page("This save is not ours", "The save file of this game comes from another emulator or another game. It stays as it is, and nothing is saved.\n\nTo start a new save, rename the game's .sav file on the SD card, or delete it in the menu.\n\nA: play without saving", true); break;
+        case BATTERY_PLAIN: page("This save is not ours", "The file may come from an emulator on a PC, so the game gets it. It stays as it is, and nothing you do now is saved.\n\nTo start a new save, rename the game's .sav file on the SD card, or delete it in the menu.\n\nA: play without saving", true); break;
         case BATTERY_NO_CHIP: page("This game can't save here", "The cartridge gives the emulator no save memory.\n\nA: play without saving", true); break;
         default: break;
     }
