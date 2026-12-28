@@ -568,7 +568,17 @@ HANDLE_DEQUEUE_INTERRUPT:
     # first check if interrupts are enabled
     lbu $at, CPU_STATE_INTERRUPTS(CPUState)
     beqz $at, _FINISH_DEQUEUE_INTERRUPT
+    # local: one that was requested during EI waits for the instruction after it, too
+    lui $at, %hi(gEnableEnd)
+    lw $at, %lo(gEnableEnd)($at)
+    bne $at, CYCLES_RUN, _HANDLE_DEQUEUE_INTERRUPT_ENABLED
+    addi TMP2, CYCLES_RUN, 1
+    sll TMP2, TMP2, 8
+    jal QUEUE_STOPPING_POINT
+    addi TMP2, TMP2, CPU_STOPPING_POINT_TYPE_INTERRUPT
+    j _FINISH_DEQUEUE_INTERRUPT
     nop
+_HANDLE_DEQUEUE_INTERRUPT_ENABLED:
     # see if any individual interrupts have been triggered
     read_register_direct $at, REG_INTERRUPTS_REQUESTED
     read_register_direct TMP2, REG_INTERRUPTS_ENABLED

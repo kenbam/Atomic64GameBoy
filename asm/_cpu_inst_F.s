@@ -78,6 +78,8 @@ GB_EI:
     lbu TMP2, CPU_STATE_INTERRUPTS(CPUState)
     bnez TMP2, DECODE_NEXT
     sb $at, CPU_STATE_INTERRUPTS(CPUState)
+    lui $at, %hi(gEnableEnd)
+    sw CYCLES_RUN, %lo(gEnableEnd)($at)
     read_register_direct TMP2, REG_INTERRUPTS_REQUESTED
     read_register_direct $at, REG_INTERRUPTS_ENABLED
     and $at, $at, TMP2
