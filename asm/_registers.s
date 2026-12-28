@@ -3,7 +3,7 @@
 registerWriteTable:
     # FF00
     .word _GB_WRITE_REG_JOYP        # REG_JOYP
-    .word GB_DO_WRITE_NOP           # REG_SERIAL_DATA
+    .word _GB_WRITE_REGISTER        # REG_SERIAL_DATA
     .word  _GB_WRITE_REG_SERIAL     # REG_SERIAL
     .word  GB_DO_WRITE_NOP          
 
@@ -130,7 +130,7 @@ registerWriteTable:
     # FF54
     .word _GB_WRITE_MASKED_HDMA4    # REG_HDMA4
     .word _GB_START_DMA             # REG_HDMA5
-    .word GB_DO_WRITE_NOP
+    .word _GB_WRITE_REG_INFRARED
     .word GB_DO_WRITE_NOP
 
     # FF58
@@ -164,7 +164,7 @@ registerWriteTable:
     .word _GB_WRITE_PALETTE_1       # REG_OCPD
 
     # FF6C
-    .word GB_DO_WRITE_NOP
+    .word _GB_WRITE_REGISTER
     .word GB_DO_WRITE_NOP
     .word GB_DO_WRITE_NOP
     .word GB_DO_WRITE_NOP
@@ -172,12 +172,12 @@ registerWriteTable:
     # FF70
     .word _GB_WRITE_SVBK            # REG_SVBK
     .word GB_DO_WRITE_NOP
-    .word GB_DO_WRITE_NOP
-    .word GB_DO_WRITE_NOP
+    .word _GB_WRITE_REGISTER
+    .word _GB_WRITE_REGISTER
 
     # FF74
-    .word GB_DO_WRITE_NOP
-    .word GB_DO_WRITE_NOP
+    .word _GB_WRITE_REGISTER
+    .word _GB_WRITE_REGISTER
     .word GB_DO_WRITE_NOP
     .word GB_DO_WRITE_NOP
     
@@ -251,6 +251,9 @@ _GB_WRITE_REG_JOYP_FINISH:
     jr $ra
     nop
 
+_GB_WRITE_REG_INFRARED: # local: a read shows no light
+    j _GB_WRITE_REGISTER
+    andi VAL, VAL, 0xC1
 
 _GB_WRITE_REG_SERIAL:
     addi $sp, $sp, -8

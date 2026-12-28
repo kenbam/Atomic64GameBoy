@@ -101,7 +101,7 @@ CALCULATE_TIMA_VALUE:
 
 _CALCULATE_TIMA_VALUE_NONE:
     jr $ra
-    nop
+    read_register_direct $v0, REG_TIMA # local: was 0
     
 #############################
 
