@@ -18,3 +18,7 @@ A Game Boy and Game Boy Color emulator for the Nintendo 64, with sound, color an
 `make APP=player PICTURE=1` builds the player. The game goes behind it at 2 MB. `make APP=bench` wants a game as `filesystem/game.gb` and prints the time per frame. `make APP=sm83` wants the packed tests as `filesystem/sm83.bin`. `make APP=lab` runs a small test program and the tests on a console. `make APP=shots PICTURE=1` prints every 60th picture, `make APP=trace COUNT=3` every instruction. `make APP=play PICTURE=1 LAB=1` plays 2,400 frames on a console and leaves times and sums of pictures. `COUNT=1` counts instructions and is a little slower. Games stay out of the repository.
 
 [How it works, how fast it is and what is still wrong](docs/design.md)
+
+## License
+
+MIT, see [LICENSE](LICENSE). The CPU code in `asm/` keeps the MIT license and copyright of gb64, see [asm/LICENSE](asm/LICENSE).
