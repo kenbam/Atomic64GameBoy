@@ -34,7 +34,7 @@ static void page(const char *title, const char *text, bool wait) {
     while (buttons().a) {}
     while (!buttons().a) {}
     while (buttons().a) {}
-    rspq_wait(); display_close();
+    rspq_wait(); display_close(); vi_close();       // As in screen_close()
 }
 static void refuse(const char *title, const char *text) { page(title, text, false); while (1) {} }
 
@@ -49,7 +49,7 @@ static uint8_t pad(void) {
 #endif
 
 int main(void) {
-    joypad_init();
+    joypad_init(); vi_init();       // One more than the closes, so the TV keeps its signal when the display closes
     uint32_t header[0x50 / 4] __attribute__((aligned(16))); data_cache_hit_writeback_invalidate(header, sizeof header); dma_read(header, GAME + 0x100, sizeof header);
     const uint8_t *h = (uint8_t *)header; int type = h[0x47], code = h[0x48]; uint32_t size = 0x8000u << (code & 15);
     if (code > 8) refuse("This game can't start", "Its header doesn't say how large it is. The file may be damaged.");

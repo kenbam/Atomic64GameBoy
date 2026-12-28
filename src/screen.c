@@ -7,7 +7,7 @@ static uint32_t last; static bool opened; static struct { uint8_t *pixels; rspq_
 void screen_close(void) {
     if (!opened) return;
     rspq_wait(); for (int i = 0; i < 3; i++) if (made[i].pixels) { rspq_block_free(made[i].block); made[i].pixels = NULL; }
-    display_close(); opened = false;
+    display_close(); vi_close(); opened = false;     // display_init() counts vi_init() up, but display_close() doesn't count it down: full after 127
 }
 void screen_open(screen_t mode) {
     screen_close(); opened = true; bool large = mode == SCREEN_LARGE;
