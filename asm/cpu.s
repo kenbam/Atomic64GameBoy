@@ -79,6 +79,11 @@ runCPU:
     # double speed mode
 .if COUNT != 3
     sll CycleTo, CycleTo, 1
+.else # local: the half cycle that the last call left over
+    lui $at, %hi(gHalfCycle)
+    lw $at, %lo(gHalfCycle)($at)
+    sub $at, CYCLES_RUN, $at
+    sw $at, ST_STARTING_CLOCKS($fp)
 .endif
 _CALC_CYCLE_TO:
     add TMP2, CycleTo, CYCLES_RUN    # calculate upper bound of execution
@@ -178,11 +183,20 @@ GB_BREAK_LOOP:
     lw $v0, ST_STARTING_CLOCKS($fp)
     sub $v0, CYCLES_RUN, $v0
     
+.if COUNT == 3
+    lui $at, %hi(gHalfCycle)
+    sw $zero, %lo(gHalfCycle)($at)
+.endif
     read_register_direct $at, REG_KEY1
     andi $at, $at, REG_KEY1_CURRENT_SPEED
     beqz $at, _GB_BREAK_LOOP_SAVE_CYCLES
     nop
     # double speed mode
+.if COUNT == 3
+    lui $at, %hi(gHalfCycle)
+    andi TMP2, $v0, 1
+    sw TMP2, %lo(gHalfCycle)($at)
+.endif
     srl $v0, $v0, 1
 _GB_BREAK_LOOP_SAVE_CYCLES:
     sw CYCLES_RUN, CPU_STATE_CYCLES_RUN(CPUState)

@@ -142,7 +142,7 @@ What we know to be different:
 7. The infrared port and the link cable do nothing. MBC7, HuC1, HuC3 and the Game Boy Camera are not supported.
 8. Games of 8 MB, and games of 4 MB without an Expansion Pak, are refused with a page that says why.
 
-`tests/line.py`, `tests/irq.py`, `tests/race.py`, `tests/timer.py`, `tests/regs.py` and `tests/sleep.py` write the programs for the times, `tests/phase.c` compares phase 3, and `src/many.c` runs many games in a row.
+`tests/line.py`, `tests/irq.py`, `tests/race.py`, `tests/timer.py`, `tests/regs.py` and `tests/sleep.py` write the programs for the times, `tests/phase.c` compares phase 3, and `src/many.c` runs many games in a row. `src/steps.c` runs each game twice, a whole frame in one go and one instruction at a time, and both have to agree after every frame.
 
 ## Where the code comes from
 

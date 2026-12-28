@@ -7,6 +7,9 @@ extern char GB_DO_READ_NOP[], GB_DO_WRITE_NOP[], GB_DO_READ_FF[], GB_DO_WRITE_FF
 uint32_t gInstructions;
 uint32_t gStatReads;
 uint32_t gHaltEnd = ~0u, gEnableEnd = ~0u; // The cycle after the last HALT, and after the last EI that changed something
+#if COUNT == 3
+uint32_t gHalfCycle;
+#endif
 #if COUNT == 2
 uint32_t gProfile[0x10001];
 #endif
