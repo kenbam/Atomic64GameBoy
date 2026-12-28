@@ -2,11 +2,28 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-// A save is the cartridge memory as it is, and for a clock 48 bytes behind it that other emulators use too.
-typedef struct { uint8_t *ram; uint32_t ram_size; uint8_t *now, *latched; } save_t;      // now is NULL without a clock
-typedef enum { SAVE_NONE, SAVE_KNOWN, SAVE_UNKNOWN } save_kind_t;
+// The save lies in 128 KB of FlashRAM. First the cartridge memory as it is, behind it 48 bytes for a clock, like the
+// .sav files of other emulators. A copy starts at 64 KB, a log at 112 KB. It says which of the two is good, so one of
+// them survives when the power goes off. Cartridges with more than 32 KB have no room for that and can't save yet.
+enum { SAVE_PAGE = 128, SAVE_SECTOR = 0x4000, SAVE_SIZE = 0x20000, SAVE_COPY = 0x10000, SAVE_LOG = 0x1C000, SAVE_MOST = 0x8000, SAVE_CLOCK = 48 };
+typedef struct {
+    void (*read)(uint32_t at, void *to, uint32_t bytes);
+    void (*erase)(int sector);                      // Only starts it. It can take 200 ms
+    bool (*busy)(void);                             // Asked at the start of each step. true: nothing else may happen yet
+    void (*write)(int page, const void *from);      // 128 bytes, into an erased page. Only starts it, 5 ms
+} save_chip_t;
 
-// SAVE_UNKNOWN is any file that is not exactly what we would write: another size, empty, not readable, or from gb64.
-save_kind_t save_kind(const char *path, const save_t *s);
-save_kind_t save_load(const char *path, save_t *s, uint64_t *when);     // Changes s only for SAVE_KNOWN
-bool save_store(const char *path, const save_t *s, uint64_t when);      // false: nothing was written, or the old file is still there
+// SAVE_UNKNOWN: something is there that we don't recognize, or the cartridge has too much memory. Nothing is written then.
+typedef enum { SAVE_NEW, SAVE_FOUND, SAVE_UNKNOWN } save_kind_t;
+typedef struct {
+    const save_chip_t *chip; save_kind_t kind;
+    uint32_t game, size;                // size: memory and clock
+    uint32_t next_page, number, sum;    // The log
+    int step, page, sent_page; bool sent, failed, in_copy, main_broken;
+    uint8_t data[SAVE_MOST + SAVE_PAGE] __attribute__((aligned(16))), sent_data[SAVE_PAGE] __attribute__((aligned(16)));
+} save_t;
+
+// data has the save after SAVE_FOUND. game: a number that is the same for the same game.
+save_kind_t save_open(save_t *s, const save_chip_t *chip, uint32_t game, uint32_t ram_size, bool clock);
+bool save_begin(save_t *s);             // Starts to write data, which must not change until save_step returns false
+bool save_step(save_t *s);              // Never waits: it starts to erase a sector or to write a page, or finds the last one unfinished. true: call it again
