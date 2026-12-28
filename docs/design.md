@@ -94,7 +94,7 @@ What happens with other files, tested with the menu's own code in `tests/size.c`
 
 At most 32 KB fit twice, so cartridges with 64 or 128 KB of save memory can't save. The player says so before the game starts. No game in our test collection of 903 has that much. From what we know it hits the Japanese Pokemon Crystal, and the Game Boy Camera, which doesn't run anyway.
 
-`tests/save.c` cuts the power at every write, from seven starting points, and checks that the older or the newer save is there afterwards: 128,285 checks. With each of six bugs put in on purpose it fails.
+`tests/save.c` cuts the power at every write, from eight starting points, and checks that the older or the newer save is there afterwards: 133,928 checks. With each of ten bugs put in on purpose it fails.
 
 The time comes from the clock of the cartridge or the N64. Without one the clock stands still while the console is off.
 
@@ -124,7 +124,7 @@ The build must not send commands to the cartridge. libdragon's `rtc_init` does: 
 
 ## What is still different from the real one
 
-Our reference is SameBoy, not a real Game Boy. All 823 games of a collection ran for 2,400 frames, with the same button presses in both. Every 30 frames we compared the memory. Two games are refused, because they need an MBC7 or a HuC cartridge. In 308 of the other 821 the work RAM was the same in all 80 samples. Video RAM was the same in 90 % of all samples. The rest is not all wrong: SameBoy starts with random work RAM and ours is empty. Alleyway counts as different from the first second on, yet its first 3 million instructions are the same with all registers and cycles.
+Our reference is SameBoy, not a real Game Boy. All 823 games of a collection ran for 2,400 frames, with the same button presses in both. Every 30 frames we compared the memory. Two games are refused, because they need an MBC7 or a HuC cartridge. In 308 of the other 821 the work RAM was the same in all 80 samples. Video RAM was the same in 90 % of all samples. The rest is not all wrong: SameBoy starts with random work RAM and ours is empty. Alleyway counts as different from the first second on, yet its first 3 million instructions are the same with all registers and cycles. Batman: Return of the Joker and Ishido leave SameBoy's path after some 10 seconds, and most of their pictures differ from then on. We haven't looked for the reason. Both run to the end.
 
 Whole pictures are the same more often. Of 200 pictures from five Game Boy games, 199 are the same in every pixel. The other one is a line in Link's Awakening, see point 2. Of 400 pictures from ten Color games it is 381. Donkey Kong Country has 10 of the 19 others and Shantae 4.
 

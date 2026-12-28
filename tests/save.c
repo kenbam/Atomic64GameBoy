@@ -21,17 +21,18 @@ int main(void) {
     static const int sizes[] = { 0, 0x200, 0x800, 0x2000, 0x8000 }; long at = 0, part = 0;
     for (int z = 0; z < 5; z++) for (int clock = !sizes[z]; clock < 2; clock++) {
         int size = sizes[z], all = size + clock * 48;
-        // Starts: empty, one save before, a log that is almost full, all 00, a log that is full,
+        // Starts: empty, one save before, a log that is almost full, a full log and a damaged copy, all 00, a full log,
         // an almost full log and the power went off in the first place or at its entry
         for (int start = 0; start < 9; start++) {
-            if (start == 1 || start == 4) continue;
+            if (start == 1) continue;
             srand(z * 16 + start); fill(old, all); fill(new, all); left = -1; memset(flash, start == 5 ? 0 : 0xFF, sizeof flash);
             save_open(&s, &chip, 7, size, clock); bool empty = start == 0 || start == 5;
             if (start == 2) store(old);
             if (start == 3) for (int i = 0; i < 200; i++) { if (i % 64 == 63) fill(new, all), store(new); if (s.next_page + 2 > 128) { store(old); if (s.next_page + 2 > 128) break; } else store(old); }
-            if (start >= 6) {
-                while (s.next_page < (start == 6 ? 127 : 123)) { fill(new, all); store(new); }
-                if (start == 6) memcpy(old, new, all);
+            if (start == 4 || start >= 6) {
+                while (s.next_page < (start <= 6 ? 127 : 123)) { fill(new, all); store(new); }
+                if (start == 4) flash[SAVE_COPY + all / 2] ^= 4;
+                if (start <= 6) memcpy(old, new, all);
                 else {      // The last entry but one, or only half of the last one
                     changes = 0; store(old); CHECK(s.next_page == 125); left = changes - (start == 7 ? 2 : 1); cut = 0;
                     if (!setjmp(off)) store(old);
