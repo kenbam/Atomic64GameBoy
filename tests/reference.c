@@ -1,5 +1,6 @@
 // SameBoy as the reference: the same input and the same pictures as src/shots.c, or a list of instructions.
-// reference GAME shots LAST EVERY | trace FIRST COUNT | sums COUNT EVERY | sound FRAMES SHOW
+// reference GAME frames LAST EVERY | shots LAST EVERY | trace FIRST COUNT | sums COUNT EVERY | sound FRAMES SHOW
+// interrupts COUNT 0 prints the first instruction of each interrupt in COUNT instructions.
 // sound gives src/sound.c the same register writes and compares each channel, sample by sample.
 #ifndef GB_INTERNAL
 #define GB_INTERNAL
@@ -21,21 +22,32 @@ static uint8_t pad(int f) {
     if (f < 900) return f % 60 < 6 ? (f / 60 & 1 ? 0x01 : 0x08) : 0;
     return 0x10 | (f % 50 < 20 ? 0x01 : 0);
 }
+static bool steady;      // Not for pictures
+static unsigned long long clock8;       // Cycles of the CPU, in eighths
+static int over;
+static int run(GB_gameboy_t *gb) { int part = gb->cgb_double_speed ? 2 : 1, n = GB_run(gb); clock8 += n * part - over; over = 0; return n; }
 static void step(GB_gameboy_t *gb, uint16_t at, uint8_t opcode) {
+    if (steady && gb->joyp_switching_delay) gb->joyp_switching_delay = 1;     // Else each first read after a select differs, 12 cycles on a Game Boy
+    static unsigned long long stopped;       // A change of speed isn't a whole number of cycles. Count it as our core does
+    if (stopped && clock8 - stopped > 8 * 32000) clock8 = stopped + 8 * 32771, over = 8;
+    stopped = opcode == 0x10 && gb->cgb_mode && gb->io_registers[GB_IO_KEY1] & 1 ? clock8 : 0;
     if (getenv("LINES")) {
         static uint32_t key; uint32_t k = gb->io_registers[GB_IO_LY] << 8 | (gb->io_registers[GB_IO_LCDC] & 0x80) | gb->cgb_double_speed;
         if (k != key && instructions >= first && instructions < first + count) printf("L %lu %04x ly %02x lcd %d fast %d cycle %llu\n", instructions, at, k >> 8, k >> 7 & 1, k & 1, now / 4);
         key = k;
     } else if (mode == 1 && instructions >= first && instructions < first + count)
-        printf("T %lu %04x %04x %04x %04x %04x %04x ly %02x cycle %llu\n", instructions, at, gb->af, gb->bc, gb->de, gb->hl, gb->sp, gb->io_registers[GB_IO_LY], now / 8);
+        printf("T %lu %04x %04x %04x %04x %04x %04x ly %02x cycle %llu\n", instructions, at, gb->af, gb->bc, gb->de, gb->hl, gb->sp, gb->io_registers[GB_IO_LY], clock8 / 8);
     if (mode == 1 && instructions == first) {       // What the length of phase 3 depends on
         printf("STATE"); for (int i = 0x40; i < 0x4C; i++) printf(" %02x", gb->io_registers[i]);
         printf(" sprites"); for (int i = 0; i < 160; i += 4) if (gb->oam[i]) printf(" %d,%d", gb->oam[i], gb->oam[i + 1]);
         putchar('\n');
     }
+    if (mode == 3 && at >= 0x40 && at <= 0x58 && !(at & 7)) printf("I %02x from %02x%02x cycle %llu\n", at, gb->ram[(gb->sp & 0x1FFF) + 1], gb->ram[gb->sp & 0x1FFF], clock8 / 8);
     sum = sum * 31 + at;
+    static uint32_t all; uint32_t of[] = { at, gb->af, gb->bc, gb->de, gb->hl, gb->sp, clock8 / 8 };
+    for (int i = 0; i < 7; i++) all = all * 31 + of[i];
     instructions++;
-    if (mode == 2 && instructions % every == 0) printf("S %lu %08x\n", instructions, sum);
+    if (mode == 2 && instructions % every == 0) { printf("S %lu %08x %08x\n", instructions, sum, all); all = 0; }
 }
 // Sound: one copy of ours for each channel
 static sound_t ours[4]; static uint32_t units; static int level[4][2]; static bool sound;
@@ -120,8 +132,8 @@ int main(int argc, char **argv) {
     static GB_gameboy_t gb;
     FILE *f = fopen(argv[1], "rb"); static uint8_t rom[8 << 20]; size_t size = fread(rom, 1, sizeof rom, f);
     bool color = rom[0x143] & 0x80; if (argc > 5) color = atoi(argv[5]);
-    sound = argv[2][1] == 'o'; mode = argv[2][0] == 't' ? 1 : argv[2][1] == 'u' ? 2 : 0;
-    first = strtoul(argv[3], 0, 0); count = every = strtoul(argv[4], 0, 0);
+    sound = argv[2][1] == 'o'; mode = argv[2][0] == 'i' ? 3 : argv[2][0] == 't' ? 1 : argv[2][1] == 'u' ? 2 : 0;
+    steady = mode || argv[2][0] == 'f'; first = strtoul(argv[3], 0, 0); count = every = strtoul(argv[4], 0, 0);
     GB_init(&gb, color ? GB_MODEL_CGB_E : GB_MODEL_DMG_B);
     GB_set_rgb_encode_callback(&gb, encode); GB_set_vblank_callback(&gb, vblank);
     GB_set_color_correction_mode(&gb, GB_COLOR_CORRECTION_DISABLED); GB_set_pixels_output(&gb, pixels);
@@ -146,9 +158,25 @@ int main(int argc, char **argv) {
     now = 0; unsigned long long target = 144 * 114 * 8ull;
     if (writes >= 0) GB_set_write_memory_callback(&gb, picture_write);
     int frames = mode ? 1 << 30 : first;
+    if (argv[2][0] == 'f') {        // As src/many.c
+        uint32_t path = 0; int size = color ? 0x8000 : 0x2000;
+        for (int n = 0; n < frames; n++) {
+            uint8_t p = pad(n); while (now < target - gb.halted * (gb.cgb_double_speed ? 4 : 8)) now += run(&gb);      // Asleep, it sees a button only after its next cycle
+            GB_set_key_mask(&gb, p >> 4 | p << 4); target += 17556 * 8;
+            while (now < target - 9000 * 8) now += run(&gb);
+            uint32_t of[] = { gb.pc, gb.af, gb.bc, gb.de, gb.hl, gb.sp }; for (int i = 0; i < 6; i++) path = path * 31 + of[i];
+            if (n % every != every - 1) continue;
+            uint32_t ram = 0, video = 0;
+            for (int i = 0; i < size; i++) ram = ram * 31 + gb.ram[i];
+            for (int i = 0; i < 127; i++) ram = ram * 31 + gb.hram[i];
+            for (int i = 0; i < (color ? 0x4000 : 0x2000); i++) video = video * 31 + gb.vram[i];
+            printf("F %d %08x %08x %08x\n", n, path, ram, video);
+        }
+        return 0;
+    }
     for (int n = 0; n < frames; n++, target += 17556 * 8) {
         uint8_t p = pad(n); frame_now = n; GB_set_key_mask(&gb, p >> 4 | p << 4);
-        while (now < target) { now += GB_run(&gb); if (mode == 1 && instructions >= first + count) return 0; if (mode == 2 && instructions >= first) return 0; }
+        while (now < target - (steady && gb.halted ? gb.cgb_double_speed ? 4 : 8 : 0)) { now += run(&gb); if (mode == 1 && instructions >= first + count) return 0; if (mode >= 2 && instructions >= first) return 0; }
         if (sound) { compare(&gb, n); continue; }
         if (mode || n % every != every - 1) continue;
         printf("SHOT %d %lu %d\n", n, pictures, gb.io_registers[GB_IO_LCDC] >> 7);
