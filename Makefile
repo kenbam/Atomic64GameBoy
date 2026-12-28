@@ -28,5 +28,5 @@ endif
 ifneq ($(filter play player,$(APP)),)
 $(APP).z64: N64_ROM_SAVETYPE = flashram
 endif
-$(APP).z64: N64_ROM_TITLE = $(if $(filter player,$(APP)),"Game Boy","GB CPU test")
+$(APP).z64: N64_ROM_TITLE = $(if $(filter player,$(APP)),"Atomic64 Game Boy","GB CPU test")
 -include $(wildcard $(BUILD_DIR)/*.d)
