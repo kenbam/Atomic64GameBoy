@@ -24,8 +24,6 @@ COLD int main(void) {
     for (r[113] = 0; gSave.step; r[113]++) { battery_frame(&mem, cpu.unscaled); wait_ms(16); }
     r[106] = gSavesWritten; r[107] = gSave.sum; r[108] = gSave.failed; r[109] = gSave.number; r[110] = gSave.next_page; r[111] = gSave.size; r[112] = flash_sum(chip);
     gPictureLate = false; r[14] = picture_time(&mem); r[15] = REG(&mem, 0xFF4D) >> 7;
-    debugf("PLAY");
-    for (int i = 0; i < 120; i++) debugf(" %lx", r[i]);
-    debugf("\nBENCH play done\n");
+    measure_print(r);
     console_end(FRAMES);
 }

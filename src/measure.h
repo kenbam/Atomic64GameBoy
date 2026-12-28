@@ -38,3 +38,10 @@ static inline void measure(cpu_t *cpu, mem_t *mem, uint32_t *r) {
     r[0] = all / n; r[2] = mixed / n; r[3] = written / n; r[4] = drawn / n; r[5] = gPictureBatches / FRAMES; r[6] = waited / n;
     r[8] = lowest; r[9] = gSpeakerDry; r[10] = gPictureSkipped; r[11] = gPictureFull; r[12] = gPictureBlocks / FRAMES; r[13] = picture_last().number;
 }
+static inline void measure_print(const uint32_t *r) {
+#if !LAB
+    debugf("PLAY");
+    for (int i = 0; i < 120; i++) debugf(" %lx", r[i]);
+    debugf("\nBENCH play done\n");
+#endif
+}

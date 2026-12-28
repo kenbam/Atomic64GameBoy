@@ -14,11 +14,11 @@ enum { GAME = 0x10200000, SPARE = 0x180000 };      // SPARE: what the program ne
 #include "measure.h"
 #define BY_ITSELF
 #endif
-#ifdef BY_ITSELF     // For a test without anybody at the console, never for a card that someone plays from: A after 5 s, then three times
+#ifdef BY_ITSELF     // For a test without anybody at the console, never for a card that someone plays from: A every 5 s on the pages, then three times
 #define TITLE "Test: presses A by itself"
 COLD static joypad_buttons_t buttons(void) {
     static uint32_t first; uint32_t now = get_ticks_ms(); if (!first) first = now;
-    return (joypad_buttons_t){ .a = now - first >= 5000 && now - first < 5200 };
+    return (joypad_buttons_t){ .a = (now - first) % 5000 >= 4800 };
 }
 #else
 #define TITLE NULL
@@ -78,7 +78,7 @@ COLD int main(void) {
     }
     page(TITLE ? TITLE : mem.color_game ? "Game Boy Color" : "Game Boy", "D-pad or stick\nA, B, Start\nZ\nR\n\nA: start the game|Move\nthe same\nSelect\nSize of the picture", true);
 #ifdef MEASURE
-    measure(&cpu, &mem, r); screen_close(); console_end(FRAMES);
+    measure(&cpu, &mem, r); screen_close(); measure_print(r); console_end(FRAMES);
 #endif
     screen_t screen = SCREEN_FITTED; run_start(screen); bool was = false, told = false;
     while (1) {
