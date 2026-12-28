@@ -15,6 +15,7 @@ static uint32_t *console_begin(void) {
     store(0xBFFF0004, 1); store(0xBFFF0008, 1); store(0xBFFF0000, 0x43);
     while (*(volatile uint32_t *)0xBFFF0000 >> 31) {}
     store(0xB27FFFF0, 0);
+    wait_ms(10000);     // n64.py looks 2 s after the upload. An end mark that is already there looks like old results.
 #else
     debug_init_isviewer();
 #endif

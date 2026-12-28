@@ -8,3 +8,4 @@
 *.sav
 *.o
 /rig/
+__pycache__/
