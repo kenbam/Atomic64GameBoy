@@ -33,4 +33,4 @@ def rom(color, fast):
     c += [0x18, 0xFE]; assert len(c) < 0x7E00, len(c); d[0x150:0x150 + len(c)] = bytes(c); return bytes(d)
 
 if __name__ == '__main__':
-    for name, color, fast in ('irq-gb', 0, 0), ('irq-color', 1, 0): open(os.path.join(sys.argv[1], name + '.gb'), 'wb').write(rom(color, fast))
+    for name, color, fast in ('irq-gb', 0, 0), ('irq-color', 1, 0), ('irq-fast', 1, 1), ('irq-back', 1, 2): open(os.path.join(sys.argv[1], name + '.gb'), 'wb').write(rom(color, fast))

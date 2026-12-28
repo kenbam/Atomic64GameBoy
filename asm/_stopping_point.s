@@ -821,6 +821,49 @@ _DO_SPEED_SWITCH:
     lw $v0, CPU_STATE_UNSCALED_CYCLES_RUN(CPUState)
     add $at, $at, $v0
     sw $at, CPU_STATE_UNSCALED_CYCLES_RUN(CPUState)
+
+    # local: the rest of this phase of the picture takes twice as many cycles now, or half
+    lw $v1, CPU_STATE_NEXT_STOPPING_POINT(CPUState)
+    add $v1, $v1, CPUState
+_DO_SPEED_SWITCH_SEARCH:
+    addi $at, CPUState, CPU_STATE_STOPPING_POINT_SIZE * CPU_STATE_STOPPING_POINT_MAX_COUNT
+    beq $v1, $at, _DO_SPEED_SWITCH_DIV # the LCD is off
+    lw $v0, CPU_STATE_STOPPING_POINTS($v1)
+    andi Param0, $v0, 0xFF
+    addi $at, Param0, -CPU_STOPPING_POINT_TYPE_SCREEN_0
+    sltiu $at, $at, CPU_STOPPING_POINT_TYPE_SCREEN_3 - CPU_STOPPING_POINT_TYPE_SCREEN_0 + 1
+    bnez $at, _DO_SPEED_SWITCH_SCREEN
+    xori $at, Param0, CPU_STOPPING_POINT_TYPE_SCREEN_FINAL_LINE
+    bnez $at, _DO_SPEED_SWITCH_SEARCH
+    addi $v1, $v1, CPU_STATE_STOPPING_POINT_SIZE
+_DO_SPEED_SWITCH_SCREEN:
+    jal REMOVE_STOPPING_POINT
+    nop
+    srl $v0, $v0, 8
+    sub $v0, $v0, CYCLES_RUN
+    read_register_direct $at, REG_KEY1
+    andi $at, $at, REG_KEY1_CURRENT_SPEED
+    bnez $at, _DO_SPEED_SWITCH_QUEUE
+    sll TMP2, $v0, 1
+    sra TMP2, $v0, 1
+_DO_SPEED_SWITCH_QUEUE:
+    addi TMP2, TMP2, -2 # as measured in SameBoy, and DIV starts 2 later
+    add TMP2, TMP2, CYCLES_RUN
+    sll TMP2, TMP2, 8
+    jal QUEUE_STOPPING_POINT
+    add TMP2, TMP2, Param0
+_DO_SPEED_SWITCH_DIV: # local: STOP starts DIV again
+    sw CYCLES_RUN, 4($sp)
+    read_register_direct $at, REG_KEY1
+    andi $at, $at, REG_KEY1_CURRENT_SPEED
+    bnez $at, _DO_SPEED_SWITCH_DIV_WRITE
+    addi CYCLES_RUN, CYCLES_RUN, 2
+    addi CYCLES_RUN, CYCLES_RUN, -3 # measured too: back at normal speed it starts 1 earlier
+_DO_SPEED_SWITCH_DIV_WRITE:
+    li ADDR, REG_DIV
+    jal _GB_WRITE_REG_DIV
+    li VAL, 0
+    lw CYCLES_RUN, 4($sp)
     lw $ra, 0($sp)
     addi $sp, $sp, 8
     jr $ra
