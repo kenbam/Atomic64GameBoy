@@ -2,7 +2,7 @@
 
 A Game Boy and Game Boy Color emulator for the Nintendo 64, with sound, color and saves. It is made for [Atomic64Menu](https://github.com/kenbam/Atomic64Menu) on a SummerCart64.
 
-**There is no download yet.** Some Color games stutter while they load, and saves have not been tested from the menu on a console. Games are not included.
+**There is no download yet.** The heaviest Color game we tried still loses a few pictures while it loads, and saves have not been tested from the menu on a console. Games are not included.
 
 - `asm/` is the CPU of [gb64](https://github.com/lambertjamesd/gb64) by James Lambert, with two later changes by UsaRandom, taken from [gb64-next](https://github.com/UsaRandom/gb64-next) commit `43c138d99ed5d63303da14e2a5e37b9569c701c0`, MIT (`asm/LICENSE`). Some of the changes made here are marked `local:`. `tests/origin.py` counts all of them.
 - `src/player.c` is the program that the menu starts. `src/run.c` has the loop of a frame.

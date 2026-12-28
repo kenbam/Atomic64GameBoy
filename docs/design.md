@@ -10,7 +10,7 @@ Times are from a console where it says so, otherwise from gopher64-t. For the CP
 |---|---|---|
 | CPU, normal speed | VR4300 | 1.5 to 4.1 ms; Wario Land on the console 3.7 ms |
 | CPU, double speed | VR4300 | on the console: Shantae 8.4 ms, loading up to 17 ms; Rayman 5.2, Donkey Kong Country 5.0, Mega Man Xtreme 2 4.1 ms |
-| Lists for the picture | VR4300 | on the console 0.3 to 0.8 ms, Shantae 4.0 ms |
+| Lists for the picture | VR4300 | on the console 0.3 to 0.8 ms, Shantae 2.2 ms |
 | Lines of the picture | RSP | on the console 4.4 to 8.5 ms, beside the CPU |
 | Sound, register writes | VR4300 | on the console up to 0.2 ms |
 | Sound, mixing | VR4300 | on the console 0.4 to 1.0 ms |
@@ -47,6 +47,8 @@ The list holds 1,024 blocks per picture, which is all video RAM of a Color game.
 
 These runs don't wait for the next frame, so the RSP falls behind and Castlevania II looks worse than it is. Played at normal speed, with sound, its worst frame takes 13.4 ms.
 
+The place of the code in memory counts, too: both caches of the VR4300 are direct mapped. 448 more bytes in the middle of the core moved everything behind it, and Shantae took 1.3 ms longer per picture. So the core has a fixed size, constants and variables start at borders of 8 KB, and code with time to spare lies at the end. Built with `-DMEASURE`, the player itself plays a recording of buttons and measures its time.
+
 One command per batch was too much for the queue: Shantae sends 55 batches and lost 8 ms a picture to a full queue. The jobs now lie in memory, and one command hands over a third of a picture.
 
 Lines go to the RSP at their end. A new scroll value in the first 13 cycles of drawing counts for the whole line, a later one from the next line on. Other changes in the middle of a line are also seen from the next line on.
@@ -75,7 +77,7 @@ The menu gives both systems 128 KB of FlashRAM. The game's save RAM starts at of
 
 A save first goes into the copy, then into the first place, with an entry in the log after each. When the power goes off in between, the start finds the good one. Each page is read back after it was written.
 
-The FlashRAM of the cartridge is slow: erasing 16 KB takes 200 ms on the console. The core never waits for it. It starts one step and looks again later. A save begins when the game has left its save RAM alone for 45 frames, or after 30 seconds at the latest. Writing 32 KB twice then takes about 3.3 seconds on the console, beside the game. The longest step is 5.7 ms. We think that is the copy of the save RAM at the start. In five runs of 40 seconds the sound never ran dry and no picture was left out. Who switches the console off before a save is finished keeps the one before it.
+The FlashRAM of the cartridge is slow: erasing 16 KB takes 200 ms on the console. The core never waits for it. It starts one step and looks again later. A save begins when the game has left its save RAM alone for 45 frames, or after 30 seconds at the latest. Writing 32 KB twice then takes about 3.3 seconds on the console, beside the game. The longest step is 5.7 ms. We think that is the copy of the save RAM at the start. In five runs of 40 seconds the sound never ran dry and no picture was left out. Who switches the console off before a save is finished keeps the one before it. Some games use the save RAM as scratch memory. In 40 seconds Pokemon Red had 17 blocks of 16 KB erased and written that way, more than three times as many as any other game we counted. Only blocks that changed are written.
 
 The player only writes to two kinds of content: empty, or surely ours. Ours has an entry in the log for this game, with a checksum that fits what is there. While the log is renewed there is no entry, and then two identical copies count. Everything else stays byte for byte as it was, and a page before the start says that nothing is saved. Another page comes up when a write fails while playing.
 
@@ -125,21 +127,22 @@ The build must not send commands to the cartridge. libdragon's `rtc_init` does: 
 
 ## What is still different from the real one
 
-Our reference is SameBoy, not a real Game Boy. All 823 games of a collection ran for 2,400 frames, with the same button presses in both. Every 30 frames we compared the memory. Two games are refused, because they need an MBC7 or a HuC cartridge. In 308 of the other 821 the work RAM was the same in all 80 samples. Video RAM was the same in 90 % of all samples. The rest is not all wrong: SameBoy starts with random work RAM and ours is empty. Alleyway counts as different from the first second on, yet its first 3 million instructions are the same with all registers and cycles. Batman: Return of the Joker and Ishido leave SameBoy's path after some 10 seconds, and most samples of their video RAM differ from then on. We haven't looked for the reason. Both run to the end.
+Our reference is SameBoy, not a real Game Boy. All 823 games of a collection ran for 2,400 frames, with the same button presses in both. Every 30 frames we compared the memory. Two games are refused, because they need an MBC7 or a HuC cartridge. In 337 of the other 821 the work RAM was the same in all 80 samples. Video RAM was the same in 91 % of all samples. The rest is not all wrong: SameBoy starts with random work RAM and ours is empty, and some games read it before they write it. Alleyway counts as different from the first second on, yet its first 3 million instructions are the same with all registers and cycles. Batman: Return of the Joker is the same for 12 million instructions.
 
 Whole pictures are the same more often. Of 200 pictures from five Game Boy games, 199 are the same in every pixel. The other one is a line in Link's Awakening, see point 2. Of 400 pictures from ten Color games it is 381. Donkey Kong Country has 10 of the 19 others and Shantae 4.
 
 What we know to be different:
 
-1. Games at double speed can stutter. Shantae needs up to 22 ms for a frame while it loads, and a frame has 16.7. Leaving out pictures can't save that, because the time goes into the CPU. This is the exception we accept for a first version.
+1. Games at double speed have little time to spare. Shantae is the heaviest we know. On the console, over 2,400 frames, the player left out 4 pictures while it loaded, and the sound never ran dry. After that a frame takes 14.0 ms on average and 15.8 at worst, of 16.7. Donkey Kong Country takes 10.1 ms and lost 1 picture.
 2. A scroll value that is written in the middle of a line is seen from the next line on, or in the whole line if it comes in the first 13 cycles. If the low three bits get smaller by one, the rest of that line is a tile off. BGP in the middle of a line is seen from the next line on.
 3. Donkey Kong Country and some other games at double speed leave SameBoy's path after a while, by a cycle or two, and go on with other random numbers. We did not look for the reason in each. All of them ran to the end.
-4. A program that reads the request bit of an interrupt instead of taking the interrupt can see it 1 to 3 cycles late. When an interrupt is taken, it's in the same cycle as in SameBoy, in all but 3 of 216 cases that we measured. Those are one cycle off: LYC 153 while the CPU sleeps, and phase 2 after a game went back from double to normal speed.
+4. A program that reads the request bit of an interrupt instead of taking the interrupt can see it 1 to 3 cycles late. That is all that `tests/timer.py` finds in 672 writes to the registers of the timer. When an interrupt is taken, it's in the same cycle as in SameBoy, in all but 3 of 216 cases that we measured. Those are one cycle off: LYC 153 while the CPU sleeps, and phase 2 after a game went back from double to normal speed.
 5. The length of phase 3 agrees with SameBoy in 143,000 random lines, except with a window at the very edge of the screen. A game that turns the window off in the middle of a picture gets one cycle more on a first Game Boy. Star Saver does.
-6. The infrared port and the link cable do nothing. MBC7, HuC1, HuC3 and the Game Boy Camera are not supported.
-7. Games of 8 MB, and games of 4 MB without an Expansion Pak, are refused with a page that says why.
+6. When a second interrupt comes in the five cycles in which the CPU jumps to the first, SameBoy takes the more important one. Ours stays with the first and takes the other one afterwards. Ishido does this after 13 seconds.
+7. The infrared port and the link cable do nothing. MBC7, HuC1, HuC3 and the Game Boy Camera are not supported.
+8. Games of 8 MB, and games of 4 MB without an Expansion Pak, are refused with a page that says why.
 
-`tests/line.py`, `tests/irq.py`, `tests/regs.py` and `tests/sleep.py` write the programs for the times, `tests/phase.c` compares phase 3, and `src/many.c` runs many games in a row.
+`tests/line.py`, `tests/irq.py`, `tests/race.py`, `tests/timer.py`, `tests/regs.py` and `tests/sleep.py` write the programs for the times, `tests/phase.c` compares phase 3, and `src/many.c` runs many games in a row.
 
 ## Where the code comes from
 
