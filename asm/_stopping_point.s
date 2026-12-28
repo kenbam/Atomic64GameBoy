@@ -156,6 +156,18 @@ _REQUEST_INTERRUPT_WAKE:
 _REQUEST_INTERRUPT_FINISH:
     jr $ra
     nop
+REQUEST_INTERRUPT_EARLY: # local: for phase 2
+    read_register_direct TMP2, REG_INTERRUPTS_REQUESTED
+    and $at, TMP2, VAL
+    bnez $at, _REQUEST_INTERRUPT_FINISH
+    or TMP2, TMP2, VAL
+    write_register_direct TMP2, REG_INTERRUPTS_REQUESTED
+    read_register_direct $at, REG_INTERRUPTS_ENABLED
+    and $at, $at, VAL
+    beqz $at, _REQUEST_INTERRUPT_FINISH
+    nop
+    j _REQUEST_INTERRUPT_LATE
+    nop
 
 ########################
 # Check to unhalt the CPUState
@@ -200,14 +212,6 @@ CHECK_LCDC_STAT_FLAG:
     # check if LYC == LY
     read_register_direct $v0, REG_LYC
     beq $v0, TMP3, _CHECK_LCDC_STAT_FLAG_1
-    nop
-
-    # check weird corner case where mode = 1 and ENABLE_OAM
-    andi $at, Param0, REG_LCDC_OAM_INT
-    beqz $at, _CHECK_LCDC_STAT_FLAG_0
-    andi $at, Param0, REG_LCDC_STATUS_MODE
-    addi $at, $at, -1
-    beqz $at, _CHECK_LCDC_STAT_FLAG_1
     nop
 
 _CHECK_LCDC_STAT_FLAG_0:
@@ -256,7 +260,7 @@ DEQUEUE_STOPPING_POINT_J_TABLE:
     .word HANDLE_DEQUEUE_EXIT, ENTER_MODE_0, ENTER_MODE_1, ENTER_MODE_2, ENTER_MODE_3
     .word HANDLE_DEQUEUE_TIMER_RESET, HANDLE_DEQUEUE_INTERRUPT, HANDLE_DEQUEUE_EXIT
     .word HANDLE_DMA_DEQUEUE, HANDLE_PAUSE_DEQUEUE, HANDLE_SERIAL_FINISH
-    .word ENTER_LAST_LINE
+    .word ENTER_LAST_LINE, HANDLE_STAT_EARLY
 DEQUEUE_STOPPING_POINT_J_TABLE_END: 
 .text
 
@@ -337,8 +341,34 @@ _QUEUE_NEXT_MODE_0:
 _ENTER_MODE_0_NEXT_MODE:
     jal QUEUE_STOPPING_POINT
     add TMP2, TMP2, TMP4
+    # local: the interrupt of phase 2 comes a cycle before the line, also at 144 and not at 0. That of phase 0 blocks it
+    andi $at, Param0, REG_LCDC_OAM_INT | REG_LCDC_H_BLANK_INT
+    xori $at, $at, REG_LCDC_OAM_INT
+    bnez $at, _ENTER_MODE_0_FINISH
+    srl TMP2, TMP2, 8
+    addi TMP2, TMP2, -1
+    sll TMP2, TMP2, 8
+    jal QUEUE_STOPPING_POINT
+    addi TMP2, TMP2, CPU_STOPPING_POINT_TYPE_STAT_EARLY
+_ENTER_MODE_0_FINISH:
     j CHECK_LSTAT_INTERRUPT
     nop
+
+HANDLE_STAT_EARLY: # local
+    read_register_direct Param0, REG_LCDC_STATUS
+    andi $at, Param0, REG_LCDC_OAM_INT
+    beqz $at, _FINISH_DEQUEUE_INTERRUPT
+    li $at, 1
+    write_register_direct $at, _REG_STAT_EARLY
+    jal CHECK_LCDC_STAT_FLAG
+    read_register_direct TMP3, REG_LY
+    bnez $v0, _FINISH_DEQUEUE_INTERRUPT
+    nop
+    jal REQUEST_INTERRUPT_EARLY
+    li VAL, INTERRUPT_LCD_STAT
+    j _FINISH_DEQUEUE_INTERRUPT
+    nop
+
 ENTER_MODE_1:
     read_register_direct TMP3, REG_LY
     li $at, GB_SCREEN_H-1
@@ -499,6 +529,9 @@ _QUEUE_NEXT_MODE_3:
     nop
 
 CHECK_LSTAT_INTERRUPT:
+    read_register_direct $at, _REG_STAT_EARLY # local
+    or $v0, $v0, $at
+    write_register_direct $zero, _REG_STAT_EARLY
     andi Param0, Param0, %lo(~REG_LCDC_STATUS_LYC)
     read_register_direct $at, REG_LYC
     bne TMP3, $at, _CHECK_LSTAT_INTERRUPT_CHECK_RISING

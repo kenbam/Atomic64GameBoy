@@ -438,6 +438,9 @@ _GB_WRITE_REG_LCDC_OFF:
     li Param0, CPU_STOPPING_POINT_TYPE_SCREEN_3
     jal REMOVE_STOPPING_POINT # update stopping point
     li Param0, CPU_STOPPING_POINT_TYPE_SCREEN_FINAL_LINE
+    jal REMOVE_STOPPING_POINT # local
+    li Param0, CPU_STOPPING_POINT_TYPE_STAT_EARLY
+    write_register_direct $zero, _REG_STAT_EARLY
     lw $ra, 0($sp)
     addi $sp, $sp, 8 
 _GB_WRITE_REG_LCDC_WRITE:
@@ -482,6 +485,34 @@ _GB_WRITE_REG_LCDC_STATUS_KEEP:
     or VAL, VAL, $at
 
     write_register_direct VAL, REG_LCDC_STATUS
+
+    # local: turned on during phase 0, the interrupt of phase 2 still comes a cycle before the line
+    andi $at, VAL, REG_LCDC_OAM_INT | REG_LCDC_H_BLANK_INT | REG_LCDC_STATUS_MODE
+    xori $at, $at, REG_LCDC_OAM_INT
+    bnez $at, _GB_WRITE_REG_LCDC_STATUS_CHECK
+    nop
+    jal REMOVE_STOPPING_POINT
+    li Param0, CPU_STOPPING_POINT_TYPE_STAT_EARLY
+    lw $v1, CPU_STATE_NEXT_STOPPING_POINT(CPUState)
+    add $v1, $v1, CPUState
+_GB_WRITE_REG_LCDC_STATUS_SEARCH:
+    addi $at, CPUState, CPU_STATE_STOPPING_POINT_SIZE * CPU_STATE_STOPPING_POINT_MAX_COUNT
+    beq $v1, $at, _GB_WRITE_REG_LCDC_STATUS_CHECK
+    lw TMP2, CPU_STATE_STOPPING_POINTS($v1)
+    andi $at, TMP2, 0xFF
+    addi $at, $at, -CPU_STOPPING_POINT_TYPE_SCREEN_1
+    sltiu $at, $at, 2 # SCREEN_1 or SCREEN_2
+    beqz $at, _GB_WRITE_REG_LCDC_STATUS_SEARCH
+    addi $v1, $v1, CPU_STATE_STOPPING_POINT_SIZE
+    srl TMP2, TMP2, 8
+    addi TMP2, TMP2, -1
+    sltu $at, TMP2, CYCLES_RUN
+    bnez $at, _GB_WRITE_REG_LCDC_STATUS_CHECK
+    sll TMP2, TMP2, 8
+    jal QUEUE_STOPPING_POINT
+    addi TMP2, TMP2, CPU_STOPPING_POINT_TYPE_STAT_EARLY
+_GB_WRITE_REG_LCDC_STATUS_CHECK:
+    read_register_direct TMP3, REG_LY
     j _GB_CHECK_RISING_STAT
     move Param0, VAL
 

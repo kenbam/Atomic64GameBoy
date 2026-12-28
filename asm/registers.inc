@@ -14,6 +14,7 @@
 .eqv REG_TAC, 0xFF07
 .eqv _REG_DIV_OFFSET, 0xFF08
 .eqv _REG_STAT_LINE, 0xFF0A # local: the interrupt line of STAT when the LCD was turned off
+.eqv _REG_STAT_EARLY, 0xFF0C # local: 1 if the interrupt of the coming phase 2 has been requested
 .eqv _REG_STAT_FIRST, 0xFF0B # local: 3 while the first line after turning it on shows phase 0 for 2
 
 .eqv REG_TAC_STOP_BIT, 0x4
