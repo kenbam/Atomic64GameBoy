@@ -1,10 +1,15 @@
 
 #### 0x1X
 GB_STOP:
-    # STOP will skip the next instruction
-    addi GB_PC, GB_PC, 1
+    # local: STOP skips the next byte, unless an interrupt waits
+    read_register_direct $at, REG_INTERRUPTS_REQUESTED
+    read_register_direct TMP2, REG_INTERRUPTS_ENABLED
+    and $at, $at, TMP2
+    andi $at, $at, 0x1F
+    sltiu $at, $at, 1
+    add GB_PC, GB_PC, $at
     jal CHECK_FOR_SPEED_SWITCH
-    addi PC_MEM_POINTER, PC_MEM_POINTER, 1
+    add PC_MEM_POINTER, PC_MEM_POINTER, $at
     bnez $v0, GB_SPEED_PAUSE # local
     addi $at, $zero, STOP_REASON_STOP
     j GB_SIMULATE_HALTED # exit early
