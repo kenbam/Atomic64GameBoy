@@ -112,7 +112,7 @@ The next version of [Atomic64Menu](https://github.com/kenbam/Atomic64Menu) start
 
 The player itself doesn't know the name of the save. It only sees the FlashRAM and has [its own rule](#saves-and-clock) for what it may write.
 
-Not tested on a console yet: a save made in a game that the menu started, the way back to the menu with `RESET`, and older saves of this player. For the console tests, the player and one game are in a single file that starts like any N64 program.
+On a console, a test game was started twice from the menu, and the power was cut after 40 seconds each time. The second start went on from the save of the first. Not tested on a console yet: the way back to the menu with `RESET`, and older saves of this player. For the console tests, the player and one game are in a single file that starts like any N64 program.
 
 | Button | In the game |
 |---|---|
